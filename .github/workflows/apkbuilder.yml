@@ -84,10 +84,30 @@ jobs:
         working-directory: 'project/'
         run: |
           flutter pub get
-      - name: 'بناء APK (Debug)'
+      - name: 'تجهيز توقيع Release'
+        run: |
+          D="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
+          mkdir -p "$D"
+          cat > "$D/apkbuilder-release.gradle" <<'GRADLE_INIT'
+          allprojects { p ->
+              p.tasks.configureEach { t ->
+                  if (t.name.startsWith('lintVital')) { t.enabled = false }
+              }
+              p.afterEvaluate {
+                  def android = p.extensions.findByName('android')
+                  if (android != null && p.plugins.hasPlugin('com.android.application')) {
+                      def rel = android.buildTypes.findByName('release')
+                      if (rel != null) {
+                          rel.signingConfig = android.signingConfigs.getByName('debug')
+                      }
+                  }
+              }
+          }
+          GRADLE_INIT
+      - name: 'بناء APK (Release)'
         working-directory: 'project/'
         run: |
-          flutter build apk --debug
+          flutter build apk --release --no-tree-shake-icons
       - name: 'رفع ملف APK'
         uses: actions/upload-artifact@v4
         with:

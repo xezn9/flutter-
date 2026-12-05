@@ -39,7 +39,7 @@ jobs:
       - name: Generate Android files
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
-          flutter create --platforms=android --project-name glass_showcase --org com.glassdemo .
+          flutter create --platforms=android --project-name glass_notes --org com.glassdemo .
           rm -rf test
 
       - name: Get packages
@@ -53,5 +53,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: GlassShowcase-apk
+          name: GlassNotes-apk
           path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk

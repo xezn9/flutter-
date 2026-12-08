@@ -7,14 +7,15 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import com.dptshell.protector.ui.App
+import com.dptshell.protector.ui.theme.DptShellTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MaterialTheme {
-                Surface {
+            DptShellTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
                     App()
                 }
             }

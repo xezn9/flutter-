@@ -4,20 +4,33 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import com.dptshell.protector.ProtectEngine
 import com.dptshell.protector.ProtectOptions
 import com.dptshell.protector.ProtectState
 import com.dptshell.protector.Settings
+import com.dptshell.protector.ui.theme.*
 import com.dptshell.protector.util.FileUtils
 import kotlinx.coroutines.launch
 
@@ -37,6 +50,8 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
     var smaller by remember { mutableStateOf(false) }
     var noSign by remember { mutableStateOf(false) }
 
+    val busy = state is ProtectState.Uploading || state is ProtectState.Building || state is ProtectState.Downloading
+
     val pickFileLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -47,56 +62,145 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
     }
 
     Scaffold(
+        containerColor = IosBlack,
         topBar = {
-            TopAppBar(
-                title = { Text("حماية APK") },
-                actions = {
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "إعدادات")
+            Column(Modifier.background(IosBlack)) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Spacer(Modifier.weight(1f))
+                    IconButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(IosRowBgElevated)
+                    ) {
+                        Icon(
+                            Icons.Default.Settings,
+                            contentDescription = "إعدادات",
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
                 }
-            )
+                Text(
+                    "حماية APK",
+                    color = Color.White,
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                )
+            }
         }
     ) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
-                .padding(16.dp)
+                .padding(horizontal = 16.dp)
+                .verticalScroll(rememberScrollState())
                 .fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
             if (!settings.isConfigured) {
-                Card {
-                    Column(Modifier.padding(16.dp)) {
-                        Text("أكمل إعدادات GitHub أولاً (Token + المستودع) من أيقونة الإعدادات بالأعلى.")
+                GroupedCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconBadge(Icons.Default.WarningAmber, IosOrange)
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            "أكمل إعدادات GitHub أولاً (Token + المستودع) من أيقونة الإعدادات بالأعلى.",
+                            color = Color.White,
+                            fontSize = 14.sp
+                        )
                     }
                 }
             }
 
             OutlinedButton(
                 onClick = { pickFileLauncher.launch(arrayOf("*/*")) },
-                modifier = Modifier.fillMaxWidth(),
-                enabled = state !is ProtectState.Uploading && state !is ProtectState.Building && state !is ProtectState.Downloading
+                enabled = !busy,
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, IosPurple),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = IosPurple),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
             ) {
-                Text(pickedName ?: "اختر ملف APK أو AAB")
+                Text(
+                    pickedName ?: "اختر ملف APK أو AAB",
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1
+                )
             }
 
-            Text("الأرشيات المستهدفة (ABI)", style = MaterialTheme.typography.titleSmall)
-            Column {
-                AbiOptionRow("كل الأرشيات (الأكثر توافقاً)", abiMode == AbiMode.ALL) { abiMode = AbiMode.ALL }
-                AbiOptionRow("استبعاد x86 / x86_64 (أخف قليلاً)", abiMode == AbiMode.NO_X86) { abiMode = AbiMode.NO_X86 }
-                AbiOptionRow("arm64 فقط — الأسرع (يناسب أغلب الهواتف الحديثة)", abiMode == AbiMode.ARM64_ONLY) { abiMode = AbiMode.ARM64_ONLY }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionLabel("الأرشيات المستهدفة (ABI)")
+                GroupedCard {
+                    SelectableRow(
+                        icon = Icons.Default.Devices,
+                        iconTint = IosBlue,
+                        label = "كل الأرشيات (الأكثر توافقاً)",
+                        selected = abiMode == AbiMode.ALL,
+                        showDivider = true
+                    ) { abiMode = AbiMode.ALL }
+                    SelectableRow(
+                        icon = Icons.Default.FilterAlt,
+                        iconTint = IosPurple,
+                        label = "استبعاد x86 / x86_64 (أخف قليلاً)",
+                        selected = abiMode == AbiMode.NO_X86,
+                        showDivider = true
+                    ) { abiMode = AbiMode.NO_X86 }
+                    SelectableRow(
+                        icon = Icons.Default.Bolt,
+                        iconTint = IosCyan,
+                        label = "arm64 فقط — الأسرع (يناسب أغلب الهواتف الحديثة)",
+                        selected = abiMode == AbiMode.ARM64_ONLY,
+                        showDivider = false
+                    ) { abiMode = AbiMode.ARM64_ONLY }
+                }
+                Text(
+                    "كل أرشية أقل تعني زمن بناء أقصر على GitHub Actions، لأن الكود الأصلي (native) يُبنى لكل أرشية على حدة.",
+                    color = IosSecondaryText,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
             }
-            Text(
-                "كل أرشية أقل تعني زمن بناء أقصر على GitHub Actions، لأن الكود الأصلي (native) يُبنى لكل أرشية على حدة.",
-                style = MaterialTheme.typography.bodySmall
-            )
 
-            Text("خيارات الحماية (اختياري)", style = MaterialTheme.typography.titleSmall)
-
-            OptionRow("الاحتفاظ ببعض الكلاسات بدون حماية (أسرع إقلاع)", keepClasses) { keepClasses = it }
-            OptionRow("تقليل الحجم على حساب الأداء", smaller) { smaller = it }
-            OptionRow("عدم توقيع الحزمة الناتجة", noSign) { noSign = it }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionLabel("خيارات الحماية (اختياري)")
+                GroupedCard {
+                    ToggleRow(
+                        icon = Icons.Default.Shield,
+                        iconTint = IosGreen,
+                        label = "الاحتفاظ ببعض الكلاسات بدون حماية (أسرع إقلاع)",
+                        checked = keepClasses,
+                        showDivider = true
+                    ) { keepClasses = it }
+                    ToggleRow(
+                        icon = Icons.Default.Compress,
+                        iconTint = IosOrange,
+                        label = "تقليل الحجم على حساب الأداء",
+                        checked = smaller,
+                        showDivider = true
+                    ) { smaller = it }
+                    ToggleRow(
+                        icon = Icons.Default.NoEncryption,
+                        iconTint = IosPink,
+                        label = "عدم توقيع الحزمة الناتجة",
+                        checked = noSign,
+                        showDivider = false
+                    ) { noSign = it }
+                }
+            }
 
             Button(
                 onClick = {
@@ -109,14 +213,24 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
                     )
                     scope.launch { engine.run(uri, options) }
                 },
-                enabled = pickedUri != null && settings.isConfigured &&
-                    state !is ProtectState.Uploading && state !is ProtectState.Building && state !is ProtectState.Downloading,
-                modifier = Modifier.fillMaxWidth()
+                enabled = pickedUri != null && settings.isConfigured && !busy,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = IosPurple,
+                    contentColor = Color.White,
+                    disabledContainerColor = IosRowBgElevated,
+                    disabledContentColor = IosSecondaryText
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
             ) {
-                Text("ابدأ الحماية")
+                Text("ابدأ الحماية", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             }
 
             ProgressSection(state, onReset = { engine.reset() })
+
+            Spacer(Modifier.height(12.dp))
         }
     }
 }
@@ -129,25 +243,124 @@ private enum class AbiMode(val excludeAbi: String) {
 }
 
 @Composable
-private fun AbiOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth()
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        color = IosSecondaryText,
+        fontSize = 13.sp,
+        modifier = Modifier.padding(horizontal = 4.dp)
+    )
+}
+
+@Composable
+private fun GroupedCard(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(IosRowBg),
+        content = content
+    )
+}
+
+@Composable
+private fun IconBadge(icon: ImageVector, tint: Color) {
+    Box(
+        modifier = Modifier
+            .size(29.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(tint),
+        contentAlignment = Alignment.Center
     ) {
-        RadioButton(selected = selected, onClick = onClick)
-        Text(label, modifier = Modifier.weight(1f))
+        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
     }
 }
 
 @Composable
-private fun OptionRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(label, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+private fun RowDivider() {
+    HorizontalDivider(
+        color = IosDivider,
+        thickness = 0.6.dp,
+        modifier = Modifier.padding(start = 55.dp)
+    )
+}
+
+@Composable
+private fun SelectableRow(
+    icon: ImageVector,
+    iconTint: Color,
+    label: String,
+    selected: Boolean,
+    showDivider: Boolean,
+    onClick: () -> Unit
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconBadge(icon, iconTint)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                label,
+                color = Color.White,
+                fontSize = 15.sp,
+                modifier = Modifier.weight(1f)
+            )
+            RadioButton(
+                selected = selected,
+                onClick = onClick,
+                colors = RadioButtonDefaults.colors(
+                    selectedColor = IosPurple,
+                    unselectedColor = IosSecondaryText
+                )
+            )
+        }
+        if (showDivider) RowDivider()
+    }
+}
+
+@Composable
+private fun ToggleRow(
+    icon: ImageVector,
+    iconTint: Color,
+    label: String,
+    checked: Boolean,
+    showDivider: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onCheckedChange(!checked) }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconBadge(icon, iconTint)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                label,
+                color = Color.White,
+                fontSize = 15.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedTrackColor = IosPurple,
+                    checkedThumbColor = Color.White,
+                    uncheckedThumbColor = Color.White,
+                    uncheckedTrackColor = IosRowBgElevated,
+                    uncheckedBorderColor = IosRowBgElevated
+                )
+            )
+        }
+        if (showDivider) RowDivider()
     }
 }
 
@@ -156,49 +369,70 @@ private fun ProgressSection(state: ProtectState, onReset: () -> Unit) {
     val context = LocalContext.current
     when (state) {
         is ProtectState.Idle -> {}
-        is ProtectState.Uploading -> StatusCard(state.message, showSpinner = true)
-        is ProtectState.Building -> StatusCard(state.message, showSpinner = true)
-        is ProtectState.Downloading -> StatusCard(state.message, showSpinner = true)
+        is ProtectState.Uploading -> StatusCard(state.message, IosBlue, Icons.Default.CloudUpload, showSpinner = true)
+        is ProtectState.Building -> StatusCard(state.message, IosOrange, Icons.Default.Build, showSpinner = true)
+        is ProtectState.Downloading -> StatusCard(state.message, IosCyan, Icons.Default.CloudDownload, showSpinner = true)
         is ProtectState.Failed -> {
-            Card {
+            GroupedCard {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("فشلت العملية", style = MaterialTheme.typography.titleMedium)
-                    Text(state.message)
-                    TextButton(onClick = onReset) { Text("حسناً") }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(Icons.Default.ErrorOutline, IosPink)
+                        Spacer(Modifier.width(12.dp))
+                        Text("فشلت العملية", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    }
+                    Text(state.message, color = IosSecondaryText, fontSize = 13.sp)
+                    TextButton(onClick = onReset) {
+                        Text("حسناً", color = IosPurple)
+                    }
                 }
             }
         }
         is ProtectState.Done -> {
-            Card {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("تم بنجاح", style = MaterialTheme.typography.titleMedium)
-                    Text(state.file.name)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = {
-                            val uri = FileProvider.getUriForFile(
-                                context, "${context.packageName}.fileprovider", state.file
-                            )
-                            val intent = Intent(Intent.ACTION_VIEW).apply {
-                                setDataAndType(uri, "application/vnd.android.package-archive")
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            context.startActivity(intent)
-                        }) { Text("تثبيت") }
-
-                        OutlinedButton(onClick = {
-                            val uri = FileProvider.getUriForFile(
-                                context, "${context.packageName}.fileprovider", state.file
-                            )
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "application/vnd.android.package-archive"
-                                putExtra(Intent.EXTRA_STREAM, uri)
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            context.startActivity(Intent.createChooser(intent, "مشاركة"))
-                        }) { Text("مشاركة") }
+            GroupedCard {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconBadge(Icons.Default.CheckCircle, IosGreen)
+                        Spacer(Modifier.width(12.dp))
+                        Text("تم بنجاح", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
                     }
-                    TextButton(onClick = onReset) { Text("حماية ملف آخر") }
+                    Text(state.file.name, color = IosSecondaryText, fontSize = 13.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = {
+                                val uri = FileProvider.getUriForFile(
+                                    context, "${context.packageName}.fileprovider", state.file
+                                )
+                                val intent = Intent(Intent.ACTION_VIEW).apply {
+                                    setDataAndType(uri, "application/vnd.android.package-archive")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                context.startActivity(intent)
+                            },
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(containerColor = IosPurple, contentColor = Color.White)
+                        ) { Text("تثبيت") }
+
+                        OutlinedButton(
+                            onClick = {
+                                val uri = FileProvider.getUriForFile(
+                                    context, "${context.packageName}.fileprovider", state.file
+                                )
+                                val intent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "application/vnd.android.package-archive"
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                context.startActivity(Intent.createChooser(intent, "مشاركة"))
+                            },
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, IosPurple),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = IosPurple)
+                        ) { Text("مشاركة") }
+                    }
+                    TextButton(onClick = onReset) {
+                        Text("حماية ملف آخر", color = IosPurple)
+                    }
                 }
             }
         }
@@ -206,17 +440,23 @@ private fun ProgressSection(state: ProtectState, onReset: () -> Unit) {
 }
 
 @Composable
-private fun StatusCard(message: String, showSpinner: Boolean) {
-    Card {
+private fun StatusCard(message: String, tint: Color, icon: ImageVector, showSpinner: Boolean) {
+    GroupedCard {
         Row(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             if (showSpinner) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                CircularProgressIndicator(
+                    modifier = Modifier.size(22.dp),
+                    strokeWidth = 2.dp,
+                    color = tint
+                )
+            } else {
+                IconBadge(icon, tint)
             }
-            Text(message)
+            Text(message, color = Color.White, fontSize = 14.sp)
         }
     }
 }

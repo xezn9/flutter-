@@ -23,10 +23,26 @@ android {
         kotlinCompilerExtensionVersion '1.5.14'
     }
 
+    // Fixed signing key committed to the repo (keystore/dptshell-debug.jks) so every CI
+    // build — debug or release — is signed with the SAME certificate. Without this, each
+    // GitHub Actions run generates its own throwaway debug.keystore, so a newly downloaded
+    // APK can't be installed over the existing one (Android refuses installs where the
+    // signature doesn't match) and you have to uninstall first. Overriding signingConfigs.debug
+    // here replaces that per-run key, so new builds now install cleanly as updates.
+    signingConfigs {
+        debug {
+            storeFile file('keystore/dptshell-debug.jks')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig signingConfigs.debug
         }
     }
 

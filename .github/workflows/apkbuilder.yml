@@ -1,5 +1,4 @@
-# ملف بناء مُستخرج من ApkBuilder (Android (Gradle), Release).
-# ضعه في المستودع داخل .github/workflows/ ثم شغّله من تبويب Actions (Run workflow).
+# ملف مُولَّد تلقائياً بواسطة ApkBuilder (Android (Gradle)) — يُستبدل عند كل بناء، لا تعدّله يدوياً.
 name: ApkBuilder
 on:
   workflow_dispatch:
@@ -10,7 +9,7 @@ jobs:
     steps:
       - name: 'تنزيل الكود'
         uses: actions/checkout@v4
-      - name: 'فك ضغط المشروع (ApkBuilder)'
+      - name: 'فك ضغط المشروع'
         run: |
           python3 - <<'PY'
           import glob, io, os, shutil, zipfile
@@ -72,18 +71,12 @@ jobs:
           printf "$LIC" | sudo tee -a "$SDK/licenses/android-sdk-license" > /dev/null
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
-          SDKMANAGER="$(command -v sdkmanager || find "$SDK/cmdline-tools" -type f -name sdkmanager 2>/dev/null | head -n 1)"
-          if [ -z "$SDKMANAGER" ]; then
-            echo "لم يتم العثور على sdkmanager داخل Android SDK."
-            exit 1
-          fi
-          yes | "$SDKMANAGER" --sdk_root="$SDK" --licenses >/dev/null || true
-          "$SDKMANAGER" --sdk_root="$SDK" "cmake;3.31.1"
-          test -x "$SDK/cmake/3.31.1/bin/cmake"
-          "$SDK/cmake/3.31.1/bin/cmake" --version
       - name: 'إعداد Gradle'
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
       - name: 'تسريع Gradle'
+        working-directory: 'project/'
         run: |
           python3 - <<'PY' || true
           import os, re
@@ -129,43 +122,20 @@ jobs:
           except Exception as e:
               print('تخطي تسريع Gradle:', e)
           PY
-      - name: 'تجهيز وضع Release (تصغير الحجم)'
-        run: |
-          D="${GRADLE_USER_HOME:-$HOME/.gradle}/init.d"
-          mkdir -p "$D"
-          cat > "$D/apkbuilder-release.gradle" <<'GRADLE_INIT'
-          allprojects { p ->
-              p.tasks.configureEach { t ->
-                  if (t.name.startsWith('lintVital')) { t.enabled = false }
-              }
-              p.afterEvaluate {
-                  def android = p.extensions.findByName('android')
-                  if (android != null && p.plugins.hasPlugin('com.android.application')) {
-                      def rel = android.buildTypes.findByName('release')
-                      if (rel != null) {
-                          rel.minifyEnabled = true
-                          rel.shrinkResources = true
-                          rel.proguardFiles(android.getDefaultProguardFile('proguard-android-optimize.txt'))
-                          def dbg = android.buildTypes.findByName('debug')
-                          rel.signingConfig = (dbg != null && dbg.signingConfig != null) ? dbg.signingConfig : android.signingConfigs.getByName('debug')
-                      }
-                  }
-              }
-          }
-          GRADLE_INIT
-      - name: 'بناء APK (Release)'
+      - name: 'بناء APK (Debug)'
+        working-directory: 'project/'
         run: |
           if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             chmod +x gradlew
-            ./gradlew assembleRelease --stacktrace
+            ./gradlew assembleDebug --stacktrace
           else
-            gradle assembleRelease --stacktrace
+            gradle assembleDebug --stacktrace
           fi
       - name: 'رفع ملف APK'
         uses: actions/upload-artifact@v4
         with:
           name: 'apk'
-          path: '**/build/outputs/apk/**/*.apk'
+          path: 'project//**/build/outputs/apk/**/*.apk'
           if-no-files-found: 'error'
           compression-level: '0'
           retention-days: '1'

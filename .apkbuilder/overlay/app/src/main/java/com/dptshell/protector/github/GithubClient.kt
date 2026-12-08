@@ -184,4 +184,52 @@ class GithubClient(
             return resp.body?.bytes() ?: throw GithubApiException("Empty artifact response")
         }
     }
+
+    private fun execJsonArray(request: Request): JSONArray {
+        client.newCall(request).execute().use { resp ->
+            val bodyStr = resp.body?.string() ?: "[]"
+            if (!resp.isSuccessful) {
+                throw GithubApiException("GitHub API ${resp.code} on ${request.url}: $bodyStr")
+            }
+            return if (bodyStr.isBlank()) JSONArray() else JSONArray(bodyStr)
+        }
+    }
+
+    data class RepoInfo(
+        val owner: String,
+        val name: String,
+        val fullName: String,
+        val defaultBranch: String,
+        val isPrivate: Boolean
+    )
+
+    /**
+     * Lists repos this token's account owns or collaborates on (newest-updated first),
+     * so Settings can offer a "pick from my account" list instead of typing owner/repo by hand.
+     * Only needs the token - the owner/repo this client was built with are irrelevant here.
+     */
+    fun listMyRepos(): List<RepoInfo> {
+        val result = mutableListOf<RepoInfo>()
+        var page = 1
+        while (true) {
+            val url = "$apiBase/user/repos?per_page=100&page=$page&sort=updated&affiliation=owner,collaborator"
+            val arr = execJsonArray(authedRequest(url).get().build())
+            if (arr.length() == 0) break
+            for (i in 0 until arr.length()) {
+                val r = arr.getJSONObject(i)
+                result.add(
+                    RepoInfo(
+                        owner = r.getJSONObject("owner").getString("login"),
+                        name = r.getString("name"),
+                        fullName = r.getString("full_name"),
+                        defaultBranch = r.optString("default_branch", "main"),
+                        isPrivate = r.optBoolean("private", false)
+                    )
+                )
+            }
+            if (arr.length() < 100) break
+            page++
+        }
+        return result
+    }
 }

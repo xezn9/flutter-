@@ -32,7 +32,7 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
     var pickedUri by remember { mutableStateOf<Uri?>(null) }
     var pickedName by remember { mutableStateOf<String?>(null) }
 
-    var excludeX86 by remember { mutableStateOf(false) }
+    var abiMode by remember { mutableStateOf(AbiMode.ALL) }
     var keepClasses by remember { mutableStateOf(false) }
     var smaller by remember { mutableStateOf(false) }
     var noSign by remember { mutableStateOf(false) }
@@ -81,9 +81,19 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
                 Text(pickedName ?: "اختر ملف APK أو AAB")
             }
 
+            Text("الأرشيات المستهدفة (ABI)", style = MaterialTheme.typography.titleSmall)
+            Column {
+                AbiOptionRow("كل الأرشيات (الأكثر توافقاً)", abiMode == AbiMode.ALL) { abiMode = AbiMode.ALL }
+                AbiOptionRow("استبعاد x86 / x86_64 (أخف قليلاً)", abiMode == AbiMode.NO_X86) { abiMode = AbiMode.NO_X86 }
+                AbiOptionRow("arm64 فقط — الأسرع (يناسب أغلب الهواتف الحديثة)", abiMode == AbiMode.ARM64_ONLY) { abiMode = AbiMode.ARM64_ONLY }
+            }
+            Text(
+                "كل أرشية أقل تعني زمن بناء أقصر على GitHub Actions، لأن الكود الأصلي (native) يُبنى لكل أرشية على حدة.",
+                style = MaterialTheme.typography.bodySmall
+            )
+
             Text("خيارات الحماية (اختياري)", style = MaterialTheme.typography.titleSmall)
 
-            OptionRow("استثناء x86 / x86_64", excludeX86) { excludeX86 = it }
             OptionRow("الاحتفاظ ببعض الكلاسات بدون حماية (أسرع إقلاع)", keepClasses) { keepClasses = it }
             OptionRow("تقليل الحجم على حساب الأداء", smaller) { smaller = it }
             OptionRow("عدم توقيع الحزمة الناتجة", noSign) { noSign = it }
@@ -92,7 +102,7 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
                 onClick = {
                     val uri = pickedUri ?: return@Button
                     val options = ProtectOptions(
-                        excludeAbi = if (excludeX86) "x86,x86_64" else "",
+                        excludeAbi = abiMode.excludeAbi,
                         keepClasses = keepClasses,
                         smaller = smaller,
                         noSign = noSign
@@ -108,6 +118,24 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
 
             ProgressSection(state, onReset = { engine.reset() })
         }
+    }
+}
+
+/** Maps to dpt.jar's `-e/--exclude-abi` short names: arm, arm64, x86, x86_64. */
+private enum class AbiMode(val excludeAbi: String) {
+    ALL(""),
+    NO_X86("x86,x86_64"),
+    ARM64_ONLY("arm,x86,x86_64")
+}
+
+@Composable
+private fun AbiOptionRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        RadioButton(selected = selected, onClick = onClick)
+        Text(label, modifier = Modifier.weight(1f))
     }
 }
 

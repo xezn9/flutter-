@@ -35,6 +35,22 @@ class ProtectEngine(private val context: Context, private val settings: Settings
                 val branch = settings.branch
                 val workflowFile = settings.workflowFile
 
+                // Keep the bundled protect.yml in sync with the dpt-shell fork before every job,
+                // so the user never has to push it there by hand. Silently skipped if the
+                // configured workflow filename has no matching bundled asset (e.g. renamed).
+                val bundledWorkflow = runCatching {
+                    context.assets.open(workflowFile).use { it.readBytes() }
+                }.getOrNull()
+                if (bundledWorkflow != null) {
+                    _state.value = ProtectState.Uploading("مزامنة ملف $workflowFile مع المستودع...")
+                    client.uploadFileIfChanged(
+                        branch,
+                        ".github/workflows/$workflowFile",
+                        bundledWorkflow,
+                        "sync $workflowFile from app"
+                    )
+                }
+
                 _state.value = ProtectState.Uploading("قراءة الملف من الجهاز...")
                 val bytes = FileUtils.readBytes(context, fileUri)
                 val originalName = FileUtils.displayName(context, fileUri)

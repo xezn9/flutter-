@@ -115,6 +115,40 @@ class GithubClient(
         updateRef(branch, newCommit)
     }
 
+    /** Git's own blob-sha algorithm, so we can tell if [path] already matches [bytes] without downloading it. */
+    private fun computeBlobSha(bytes: ByteArray): String {
+        val header = "blob ${bytes.size}\u0000".toByteArray(Charsets.UTF_8)
+        val digest = java.security.MessageDigest.getInstance("SHA-1")
+        digest.update(header)
+        digest.update(bytes)
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** Returns the blob sha currently at [path] on [branch], or null if the path doesn't exist yet. */
+    private fun getFileSha(branch: String, path: String): String? {
+        val req = authedRequest("$apiBase/repos/$owner/$repo/contents/$path?ref=$branch").get().build()
+        client.newCall(req).execute().use { resp ->
+            if (resp.code == 404) return null
+            val bodyStr = resp.body?.string() ?: ""
+            if (!resp.isSuccessful) {
+                throw GithubApiException("GitHub API ${resp.code} on ${req.url}: $bodyStr")
+            }
+            return JSONObject(bodyStr).getString("sha")
+        }
+    }
+
+    /**
+     * Pushes [fileBytes] to [path] on [branch] only if it differs from what's already committed
+     * there (compared by git blob sha - no content download needed). Used to keep a workflow
+     * file bundled in the app in sync with the repo without creating a no-op commit on every run.
+     * Returns true if a commit was made, false if [path] already matched.
+     */
+    fun uploadFileIfChanged(branch: String, path: String, fileBytes: ByteArray, commitMessage: String): Boolean {
+        if (getFileSha(branch, path) == computeBlobSha(fileBytes)) return false
+        uploadFile(branch, path, fileBytes, commitMessage)
+        return true
+    }
+
     /** Triggers workflow_dispatch for [workflowFile] on [branch] with the given string [inputs]. */
     fun dispatchWorkflow(workflowFile: String, branch: String, inputs: Map<String, String>) {
         val inputsJson = JSONObject()

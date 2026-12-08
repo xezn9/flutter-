@@ -49,10 +49,6 @@ dpt/src/main/java/com/luoye/dpt/util/ZipUtils.java
 dpt/src/test/java/com/luoye/dpt/ByteBufferTest.java
 dpt/src/test/java/com/luoye/dpt/ConfigKeyDerivationTest.java
 dpt/src/test/java/com/luoye/dpt/SoKeyUtilsTest.java
-gradle/wrapper/gradle-wrapper.jar
-gradle/wrapper/gradle-wrapper.properties
-gradlew
-gradlew.bat
 shell/.gitignore
 shell/build.gradle
 shell/proguard-rules.pro

@@ -1,0 +1,133 @@
+# Place this file at: <dpt-shell fork>/.github/workflows/protect.yml
+#
+# Triggered by DptShellApp's workflow_dispatch call. Builds the ORIGINAL, unmodified
+# dpt-shell project (dpt.jar + shell native loader) and runs it on the uploaded file.
+#
+# Speed notes:
+# - Gradle + ccache caches are the big lever: a cold run re-downloads every Maven
+#   dependency (protobuf-java, guava, aapt2-proto, dexmaker, smali-dexlib2...) and
+#   recompiles all native (C++) sources for every ABI from scratch. Caching both
+#   turns most of that into cache hits on repeat runs.
+# - The app's "arm64 only" ABI option (exclude_abi=arm,x86,x86_64) cuts the native
+#   build to 1 of 4 ABIs - usually the single biggest win for one-off runs where
+#   caches are still cold (e.g. the very first run, or after a dependency bump).
+# - soName/dptBuildKey are randomized per build by design (so each protected app
+#   looks different) - that part can't be cached without weakening the protection,
+#   so it's left alone here.
+
+name: Protect package
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        required: true
+        type: string
+      input_path:
+        required: true
+        type: string
+      exclude_abi:
+        required: false
+        type: string
+        default: ''
+      keep_classes:
+        required: false
+        type: string
+        default: 'false'
+      smaller:
+        required: false
+        type: string
+        default: 'false'
+      no_sign:
+        required: false
+        type: string
+        default: 'false'
+      debug:
+        required: false
+        type: string
+        default: 'false'
+
+jobs:
+  protect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      # Caches every Maven/Gradle dependency jar + the Gradle build cache across runs.
+      # Key includes the gradle files so it auto-invalidates when a dependency changes.
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.gradle/build-cache
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      # Caches compiled native object files for the shell's C++ sources (Dobby/bhook/...).
+      # Keyed on the C++ sources themselves, not on soName/dptBuildKey, so the random
+      # per-build defines don't bust the cache for files that don't depend on them.
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.ccache
+          key: ccache-${{ runner.os }}-${{ hashFiles('shell/src/main/cpp/**') }}
+          restore-keys: |
+            ccache-${{ runner.os }}-
+
+      - name: Install ninja + ccache
+        run: sudo apt-get update -y && sudo apt-get install -y ninja-build ccache
+
+      - name: Setup CMake
+        uses: jwlawson/actions-setup-cmake@v2
+        with:
+          cmake-version: '3.31.1'
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Build dpt-shell (unmodified)
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        run: ./gradlew build --build-cache
+
+      # Runs the same dpt.jar CLI documented in the project's README - no changes to it.
+      - name: Run protection
+        env:
+          INPUT_PATH: ${{ inputs.input_path }}
+          EXCLUDE_ABI: ${{ inputs.exclude_abi }}
+          KEEP_CLASSES: ${{ inputs.keep_classes }}
+          SMALLER: ${{ inputs.smaller }}
+          NO_SIGN: ${{ inputs.no_sign }}
+          DEBUG_BUILD: ${{ inputs.debug }}
+        run: |
+          mkdir -p output
+          ARGS=(-f "$INPUT_PATH" -o output)
+          if [ -n "$EXCLUDE_ABI" ]; then ARGS+=(-e "$EXCLUDE_ABI"); fi
+          if [ "$KEEP_CLASSES" = "true" ]; then ARGS+=(-K); fi
+          if [ "$SMALLER" = "true" ]; then ARGS+=(-S); fi
+          if [ "$NO_SIGN" = "true" ]; then ARGS+=(-x); fi
+          if [ "$DEBUG_BUILD" = "true" ]; then ARGS+=(--debug); fi
+          # If you keep a signing config at protect-config.json (e.g. written from a
+          # repo secret in an earlier step), add it here instead of relying on -x:
+          #   ARGS+=(-c protect-config.json)
+          echo "Running: java -jar executable/dpt.jar ${ARGS[*]}"
+          java -jar executable/dpt.jar "${ARGS[@]}"
+
+      - name: Upload protected package
+        uses: actions/upload-artifact@v4
+        with:
+          name: protected-${{ inputs.job_id }}
+          path: output/
+          retention-days: 1

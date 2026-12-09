@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.dptshell.protector.ui.theme.IosPurple
@@ -64,27 +65,30 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
         }
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
-            Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                GlassButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.KeyboardArrowRight, contentDescription = "رجوع", modifier = Modifier.requiredSize(30.dp))
-                }
-                Text("الإعدادات", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(top = 16.dp))
-            }
-        }
-    ) { padding ->
+    Box(Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
-                .padding(padding)
+                .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp)
-                .glass()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(top = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            // العنوان صار عنصراً عادياً داخل المحتوى القابل للتمرير، فيصعد معه بدل أن يبقى ثابتاً بالأعلى
+            Text(
+                "الإعدادات",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(end = 56.dp)
+            )
+
+            Column(
+                modifier = Modifier
+                    .glass()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
             Text(
                 "أنشئ Personal Access Token من GitHub بصلاحيات repo + workflow فقط (هذا كل ما يحتاجه التطبيق)، " +
                     "وتأكد أن مشروع dpt-shell على الفرع المحدد فيه ملف .github/workflows/$workflowFile",
@@ -190,6 +194,20 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
             ) {
                 Text("حفظ")
             }
+            }
+        }
+
+        // زر الرجوع صار عائماً فوق المحتوى (في الزاوية المقابلة لمكانه السابق) بدل أن يكون ملتصقاً بالعنوان،
+        // فيبقى ثابتاً في مكانه حتى عند تمرير الشاشة لأعلى
+        GlassButton(
+            onClick = onBack,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(16.dp)
+                .size(48.dp)
+        ) {
+            Icon(Icons.Default.KeyboardArrowRight, contentDescription = "رجوع", modifier = Modifier.requiredSize(30.dp))
         }
     }
 

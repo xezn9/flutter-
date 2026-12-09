@@ -122,6 +122,12 @@ import kotlin.math.roundToInt
 private const val OPEN_T = 0.80f   // press -> fully settled
 private const val CLOSE_T = 0.60f  // close start -> pill settled
 
+/**
+ * سرعة الأنميشن: 1.0 = الأصلية، وأكبر = أبطأ (1.8 يعني أبطأ بـ 1.8 مرة).
+ * تُطبَّق على سرعة تشغيل الساعة فقط، فتبقى كل المنحنيات والانعكاس عند الضغط أثناء الحركة متزامنة.
+ */
+private const val ANIM_SLOWDOWN = 1.8f
+
 private const val REF_W = 1080f
 private const val CARD_W = 750f
 private const val CARD_H = 1293f
@@ -603,7 +609,7 @@ fun LiquidMenu(top: List<MenuItem>, rows: List<MenuItem>, danger: MenuItem, onPr
             ghost = gh
             phase = newPhase
             val total = if (newPhase == Phase.Opening) OPEN_T else CLOSE_T
-            val ms = ((total - t0) * 1000f).toInt()
+            val ms = ((total - t0) * 1000f * ANIM_SLOWDOWN).toInt()
             if (ms > 0) clock.animateTo(total, tween(ms, easing = LinearEasing))
             phase = if (newPhase == Phase.Opening) Phase.Open else Phase.Closed
             residual = null

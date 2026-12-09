@@ -36,6 +36,7 @@ import com.dptshell.protector.ProtectState
 import com.dptshell.protector.Settings
 import com.dptshell.protector.ui.theme.*
 import com.dptshell.protector.util.FileUtils
+import com.kyant.backdrop.catalog.components.LiquidToggle
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,28 +70,26 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
     fun pick() { if (!busy) pickFileLauncher.launch(arrayOf("*/*")) }
 
     Box(Modifier.fillMaxSize()) {
-    Scaffold(
-        containerColor = Color.Transparent,
-        topBar = {
+        // الصفحة كلها قطعة واحدة قابلة للتمرير تمتد على كامل الشاشة (تحت شريط الحالة وشريط التنقل)،
+        // والعنوان أول عنصر فيها فيصعد مع المحتوى بدل أن يبقى ثابتاً.
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(22.dp)
+        ) {
+            // مساحة أزرار القائمة العائمة (+ و ⋯) بالأعلى، ثم العنوان
             Column(Modifier.padding(top = headerSpace)) {
                 Text(
                     "حماية APK",
                     color = Color.White,
                     fontSize = 36.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp)
                 )
             }
-        }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState())
-                .fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(22.dp)
-        ) {
+
             if (!settings.isConfigured) {
                 GroupedCard {
                     Row(
@@ -199,9 +198,8 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
 
             ProgressSection(state, onReset = { engine.reset() })
 
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.navigationBarsPadding().height(12.dp))
         }
-    }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         LiquidMenu(
@@ -325,30 +323,33 @@ private fun ToggleRow(
 ) {
     Column {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable { onCheckedChange(!checked) }
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconBadge(icon, iconTint)
-            Spacer(Modifier.width(12.dp))
-            Text(
-                label,
-                color = Color.White,
-                fontSize = 15.sp,
-                modifier = Modifier.weight(1f)
-            )
-            Switch(
-                checked = checked,
-                onCheckedChange = onCheckedChange,
-                colors = SwitchDefaults.colors(
-                    checkedTrackColor = IosGreen,
-                    checkedThumbColor = Color.White,
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = IosRowBgElevated,
-                    uncheckedBorderColor = IosRowBgElevated
+            // النقر على الأيقونة/النص يقلب الخيار. الـ LiquidToggle يعالج لمسه وسحبه بنفسه،
+            // لذلك لا نجعل الصف كله clickable حتى لا ينقلب الخيار مرتين عند الضغط على المفتاح.
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onCheckedChange(!checked) }
+                    .padding(start = 14.dp, top = 10.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconBadge(icon, iconTint)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    label,
+                    color = Color.White,
+                    fontSize = 15.sp,
+                    modifier = Modifier.weight(1f)
                 )
+            }
+            LiquidToggle(
+                selected = { checked },
+                onSelect = onCheckedChange,
+                backdrop = LocalBackdrop.current,
+                dark = true,
+                modifier = Modifier.padding(start = 12.dp, end = 14.dp)
             )
         }
         if (showDivider) RowDivider()

@@ -6,10 +6,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import com.dptshell.protector.ui.theme.IosPurple
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -62,21 +65,23 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
-                title = { Text("إعدادات GitHub") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "رجوع")
-                    }
+            Column(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                GlassButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.KeyboardArrowRight, contentDescription = "رجوع", modifier = Modifier.requiredSize(30.dp))
                 }
-            )
+                Text("الإعدادات", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 16.dp))
+            }
         }
     ) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
+                .padding(16.dp)
+                .glass()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -101,7 +106,7 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                TextButton(
+                GlassButton(
                     onClick = {
                         // GitHub's classic-token page accepts ?scopes=... and pre-checks
                         // only the boxes the app actually needs - nothing more.
@@ -139,7 +144,7 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                OutlinedButton(
+                GlassButton(
                     onClick = { loadRepos() },
                     enabled = !repoListLoading,
                     modifier = Modifier.fillMaxWidth()
@@ -171,7 +176,8 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Button(
+            GlassButton(
+                tint = IosPurple.copy(alpha = 0.6f),
                 onClick = {
                     settings.token = token
                     settings.owner = owner

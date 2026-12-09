@@ -20,6 +20,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -61,39 +65,20 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
         }
     }
 
+    val headerSpace = (LocalConfiguration.current.screenWidthDp * 300 / 1080).dp
+    fun pick() { if (!busy) pickFileLauncher.launch(arrayOf("*/*")) }
+
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
-        containerColor = IosBlack,
+        containerColor = Color.Transparent,
         topBar = {
-            Column(Modifier.background(IosBlack)) {
-                Spacer(Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Spacer(Modifier.weight(1f))
-                    IconButton(
-                        onClick = onOpenSettings,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(IosRowBgElevated)
-                    ) {
-                        Icon(
-                            Icons.Default.Settings,
-                            contentDescription = "إعدادات",
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
+            Column(Modifier.padding(top = headerSpace)) {
                 Text(
                     "حماية APK",
                     color = Color.White,
-                    fontSize = 32.sp,
+                    fontSize = 36.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
                 )
             }
         }
@@ -125,21 +110,12 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
                 }
             }
 
-            OutlinedButton(
+            GlassButton(
                 onClick = { pickFileLauncher.launch(arrayOf("*/*")) },
                 enabled = !busy,
-                shape = RoundedCornerShape(50),
-                border = BorderStroke(1.dp, IosPurple),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = IosPurple),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    pickedName ?: "اختر ملف APK أو AAB",
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
-                )
+                Text(pickedName ?: "اختر ملف APK أو AAB", fontWeight = FontWeight.Medium, maxLines = 1)
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -202,9 +178,9 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
                 }
             }
 
-            Button(
+            GlassButton(
                 onClick = {
-                    val uri = pickedUri ?: return@Button
+                    val uri = pickedUri ?: return@GlassButton
                     val options = ProtectOptions(
                         excludeAbi = abiMode.excludeAbi,
                         keepClasses = keepClasses,
@@ -214,16 +190,9 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
                     scope.launch { engine.run(uri, options) }
                 },
                 enabled = pickedUri != null && settings.isConfigured && !busy,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = IosPurple,
-                    contentColor = Color.White,
-                    disabledContainerColor = IosRowBgElevated,
-                    disabledContentColor = IosSecondaryText
-                ),
+                tint = IosPurple.copy(alpha = 0.6f),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
             ) {
                 Text("ابدأ الحماية", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             }
@@ -232,6 +201,35 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
 
             Spacer(Modifier.height(12.dp))
         }
+    }
+
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        LiquidMenu(
+            top = listOf(
+                MenuItem("ملف", Icons.Default.FolderOpen) { pick() },
+                MenuItem("إعدادات", Icons.Default.Settings) { onOpenSettings() },
+                MenuItem("حماية", Icons.Default.Shield) {
+                    val uri = pickedUri
+                    if (uri != null && settings.isConfigured && !busy) {
+                        val o = ProtectOptions(excludeAbi = abiMode.excludeAbi, keepClasses = keepClasses, smaller = smaller, noSign = noSign)
+                        scope.launch { engine.run(uri, o) }
+                    }
+                }
+            ),
+            rows = listOf(
+                MenuItem("كل الأرشيات", Icons.Default.Devices, abiMode == AbiMode.ALL) { abiMode = AbiMode.ALL },
+                MenuItem("بدون x86", Icons.Default.FilterAlt, abiMode == AbiMode.NO_X86) { abiMode = AbiMode.NO_X86 },
+                MenuItem("arm64 فقط", Icons.Default.Bolt, abiMode == AbiMode.ARM64_ONLY) { abiMode = AbiMode.ARM64_ONLY },
+                MenuItem("إبقاء بعض الكلاسات", Icons.Default.Shield, keepClasses) { keepClasses = !keepClasses },
+                MenuItem("تقليل الحجم", Icons.Default.Compress, smaller) { smaller = !smaller },
+                MenuItem("بدون توقيع", Icons.Default.NoEncryption, noSign) { noSign = !noSign }
+            ),
+            danger = MenuItem("إعادة الخيارات", Icons.Default.Delete) {
+                abiMode = AbiMode.ALL; keepClasses = false; smaller = false; noSign = false
+            },
+            onPrimary = { pick() }
+        )
+    }
     }
 }
 
@@ -257,7 +255,7 @@ private fun GroupedCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(28.dp))
             .background(IosRowBg),
         content = content
     )
@@ -267,9 +265,9 @@ private fun GroupedCard(content: @Composable ColumnScope.() -> Unit) {
 private fun IconBadge(icon: ImageVector, tint: Color) {
     Box(
         modifier = Modifier
-            .size(29.dp)
-            .clip(RoundedCornerShape(7.dp))
-            .background(tint),
+            .size(32.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Brush.verticalGradient(listOf(tint.copy(alpha = 0.8f), tint))),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
@@ -310,14 +308,7 @@ private fun SelectableRow(
                 fontSize = 15.sp,
                 modifier = Modifier.weight(1f)
             )
-            RadioButton(
-                selected = selected,
-                onClick = onClick,
-                colors = RadioButtonDefaults.colors(
-                    selectedColor = IosPurple,
-                    unselectedColor = IosSecondaryText
-                )
-            )
+            if (selected) Icon(Icons.Default.Check, contentDescription = null, tint = IosBlue)
         }
         if (showDivider) RowDivider()
     }
@@ -352,7 +343,7 @@ private fun ToggleRow(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 colors = SwitchDefaults.colors(
-                    checkedTrackColor = IosPurple,
+                    checkedTrackColor = IosGreen,
                     checkedThumbColor = Color.White,
                     uncheckedThumbColor = Color.White,
                     uncheckedTrackColor = IosRowBgElevated,

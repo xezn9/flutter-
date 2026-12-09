@@ -1,6 +1,9 @@
 package com.dptshell.protector.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,8 +19,10 @@ fun App() {
     val settings = remember { Settings(context) }
     var screen by remember { mutableStateOf(if (settings.isConfigured) Screen.Home else Screen.Settings) }
 
-    when (screen) {
-        Screen.Home -> HomeScreen(settings = settings, onOpenSettings = { screen = Screen.Settings })
-        Screen.Settings -> SettingsScreen(settings = settings, onBack = { screen = Screen.Home })
-    }
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { GlassRoot {
+        when (screen) {
+            Screen.Home -> HomeScreen(settings = settings, onOpenSettings = { screen = Screen.Settings })
+            Screen.Settings -> SettingsScreen(settings = settings, onBack = { screen = Screen.Home })
+        }
+    } }
 }

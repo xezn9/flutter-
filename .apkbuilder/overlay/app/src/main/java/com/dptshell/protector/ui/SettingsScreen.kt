@@ -10,7 +10,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.dptshell.protector.ui.theme.IosPurple
@@ -65,7 +64,6 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -75,12 +73,19 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                 .padding(top = 16.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // العنوان صار عنصراً عادياً داخل المحتوى القابل للتمرير، فيصعد معه بدل أن يبقى ثابتاً بالأعلى
+            // زر الرجوع صار عنصراً عادياً ضمن المحتوى القابل للتمرير فيصعد معه بدل أن يبقى عائماً،
+            // ووُضع على اليمين (Arrangement.Start تحت اتجاه RTL تعني اليمين) بدل اليسار
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                GlassButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Default.KeyboardArrowRight, contentDescription = "رجوع", modifier = Modifier.requiredSize(30.dp))
+                }
+            }
+
+            // العنوان عنصر عادي داخل المحتوى القابل للتمرير، فيصعد معه بدل أن يبقى ثابتاً بالأعلى
             Text(
                 "الإعدادات",
                 style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(end = 56.dp)
+                fontWeight = FontWeight.Bold
             )
 
             Column(
@@ -196,20 +201,6 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
             }
             }
         }
-
-        // زر الرجوع صار عائماً فوق المحتوى (في الزاوية المقابلة لمكانه السابق) بدل أن يكون ملتصقاً بالعنوان،
-        // فيبقى ثابتاً في مكانه حتى عند تمرير الشاشة لأعلى
-        GlassButton(
-            onClick = onBack,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .padding(16.dp)
-                .size(48.dp)
-        ) {
-            Icon(Icons.Default.KeyboardArrowRight, contentDescription = "رجوع", modifier = Modifier.requiredSize(30.dp))
-        }
-    }
 
     if (showRepoPicker) {
         AlertDialog(

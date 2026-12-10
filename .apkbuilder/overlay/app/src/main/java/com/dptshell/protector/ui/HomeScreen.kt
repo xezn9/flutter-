@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
@@ -67,6 +68,7 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
     }
 
     val headerSpace = (LocalConfiguration.current.screenWidthDp * 300 / 1080).dp
+    val scrollState = rememberScrollState()
     fun pick() { if (!busy) pickFileLauncher.launch(arrayOf("*/*")) }
 
     Box(Modifier.fillMaxSize()) {
@@ -75,7 +77,7 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
@@ -202,6 +204,12 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
         }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        // تتحرك أزرار القائمة (+ و ⋯) مع المحتوى بدل أن تبقى ثابتة فوقه، بنفس مقدار التمرير
+        Box(
+            Modifier
+                .fillMaxSize()
+                .offset { IntOffset(0, -scrollState.value) }
+        ) {
         LiquidMenu(
             top = listOf(
                 MenuItem("ملف", Icons.Default.FolderOpen) { pick() },
@@ -227,6 +235,7 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
             },
             onPrimary = { pick() }
         )
+        }
     }
     }
 }

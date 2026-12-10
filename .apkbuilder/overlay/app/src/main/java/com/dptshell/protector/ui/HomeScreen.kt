@@ -37,6 +37,8 @@ import com.dptshell.protector.ProtectState
 import com.dptshell.protector.Settings
 import com.dptshell.protector.ui.theme.*
 import com.dptshell.protector.util.FileUtils
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.catalog.components.LiquidToggle
 import kotlinx.coroutines.launch
 
@@ -68,7 +70,11 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
     }
 
     val headerSpace = (LocalConfiguration.current.screenWidthDp * 300 / 1080).dp
+    val topBlurHeight = (LocalConfiguration.current.screenWidthDp * 480 / 1080).dp
     val scrollState = rememberScrollState()
+    // خلفية خاصة بهذا العمود وحده (وليست LocalBackdrop العامة)، تلتقط المحتوى الحقيقي القابل
+    // للتمرير (العنوان والبطاقات) ليضبّبه TopFadeBlur فعلاً أثناء مروره تحته
+    val contentBackdrop = rememberLayerBackdrop()
     fun pick() { if (!busy) pickFileLauncher.launch(arrayOf("*/*")) }
 
     Box(Modifier.fillMaxSize()) {
@@ -77,6 +83,7 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .layerBackdrop(contentBackdrop)
                 .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp)
@@ -202,6 +209,14 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
 
             Spacer(Modifier.navigationBarsPadding().height(12.dp))
         }
+
+        // ضباب ثابت أعلى الشاشة فوق المحتوى القابل للتمرير (لا يتحرك مع التمرير)، يضبّب العنوان
+        // والبطاقات الحقيقية وهي تمر تحته، ويتلاشى تدريجياً من أسفله فقط
+        TopFadeBlur(
+            backdrop = contentBackdrop,
+            height = topBlurHeight,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         // تتحرك أزرار القائمة (+ و ⋯) مع المحتوى بدل أن تبقى ثابتة فوقه، بنفس مقدار التمرير

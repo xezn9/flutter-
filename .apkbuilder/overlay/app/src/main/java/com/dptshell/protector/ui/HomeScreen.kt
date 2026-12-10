@@ -18,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -255,28 +256,30 @@ private enum class AbiMode(val excludeAbi: String) {
 /**
  * نفس توهّج الضوء العلوي في صفحة "Acerca de/About" من تطبيق HyperSpring
  * (LiveBackground.light، المسمّاة في شيفرتهم «Luz 1: arriba, por detrás del título»): بقعة
- * دائرية ناعمة الحواف (تدرّج شعاعي + Blur)، مركزها أعلى حافة الشاشة بقليل بحيث لا يظهر منها
- * إلا نصفها السفلي. لهذا السبب بالذات تبدو معتمة قرب الأعلى (نحن داخل التدرّج، قريبون من
- * مركزه) وتتلاشى تدريجياً فقط كلما اتجهنا للأسفل حتى تختفي تماماً عند حافة البقعة السفلية -
- * دون أي تلاشٍ من الجانبين (دائرية متمركزة أفقياً) ودون تلاشٍ ظاهر من الأعلى (ذلك الجزء مقصوص
- * خارج الشاشة فعلياً، وليس لأن التدرّج معتم هناك). ثابتة لا تتحرك مع التمرير، تماماً كخلفية
- * الصفحة في HyperSpring.
+ * دائرية ناعمة الحواف (تدرّج شعاعي + Blur). مركزها قريب جداً من حافة الشاشة العلوية ونصف قطرها
+ * أكبر من المسافة إلى تلك الحافة، فالجزء الأعلى منها (الأعمق/الأكثر إعتاماً) يقع خارج الشاشة
+ * فعلياً ولا نرى إلا الجزء الذي يبدأ معتماً عند الأعلى ثم يتلاشى تدريجياً كلما اتجهنا للأسفل حتى
+ * يختفي تماماً - دون أي تلاشٍ من الجانبين (دائرية متمركزة أفقياً) ودون حافة حادة محسوسة
+ * (edgeTreatment = Unbounded يترك الـ Blur يتلاشى بحرّية بدل أن يصطدم بحدّ المربّع). ثابتة لا
+ * تتحرك مع التمرير، تماماً كخلفية الصفحة في HyperSpring.
  */
 @Composable
 private fun TopGlowHaze(modifier: Modifier = Modifier) {
-    val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
-    val glowRadius = 190.dp
-    // نفس مركز "Luz 1" الأصلي: y1 ≈ h * 0.22
-    val centerY = screenHeightDp * 0.22f
+    val glowRadius = 230.dp
+    // قريب جداً من الحافة العلوية (أسفل شريط الحالة مباشرة) بدل نسبة من ارتفاع الشاشة، حتى يبقى
+    // القصّ من الأعلى واضحاً ومتسقاً على كل الأجهزة بغضّ النظر عن ارتفاع الشاشة.
+    val centerY = 16.dp
     Box(
         modifier
             .offset(y = centerY - glowRadius)
             .size(glowRadius * 2)
-            .blur(50.dp)
+            .blur(64.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
             .background(
                 Brush.radialGradient(
-                    0f to IosPurple.copy(alpha = 0.62f),
-                    0.45f to IosPurple.copy(alpha = 0.32f),
+                    0f to IosPurple.copy(alpha = 0.55f),
+                    0.3f to IosPurple.copy(alpha = 0.38f),
+                    0.6f to IosPurple.copy(alpha = 0.20f),
+                    0.85f to IosPurple.copy(alpha = 0.08f),
                     1f to Color.Transparent
                 )
             )

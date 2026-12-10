@@ -21,7 +21,7 @@ import androidx.compose.ui.text.withStyle
 
 /** Scroll-linked word reveal: الكلمات تضوي وحدة ورا الثانية حسب التمرير. */
 @Composable
-fun WordRevealText(text: String, scroll: ScrollState, modifier: Modifier = Modifier, color: Color = Color.White) {
+fun WordRevealText(text: String, scroll: ScrollState, modifier: Modifier = Modifier) {
     val view = LocalView.current
     val words = remember(text) { text.split(" ") }
     var top by remember { mutableFloatStateOf(Float.NaN) }
@@ -44,7 +44,7 @@ fun WordRevealText(text: String, scroll: ScrollState, modifier: Modifier = Modif
         text = buildAnnotatedString {
             words.forEachIndexed { i, word ->
                 val a = 0.18f + 0.82f * (lit - i).coerceIn(0f, 1f)
-                withStyle(SpanStyle(color = color.copy(alpha = a))) { append(word) }
+                withStyle(SpanStyle(color = Color.White.copy(alpha = a))) { append(word) }
                 if (i < words.lastIndex) append(" ")
             }
         },

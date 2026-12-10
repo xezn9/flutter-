@@ -30,8 +30,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
 // القيم بمقياس شاشة عرضها 1080 (نفس مقياس LiquidMenu) — عدّلها لتغيير الشكل
-private const val BAR_HEIGHT = 320f   // ارتفاع المستطيل من أعلى الشاشة
-private const val FADE_START = 170f   // من هنا تبدأ الضبابية تختفي تدريجياً للأسفل
+private const val BAR_HEIGHT = 154f   // ينتهي فوق الأزرار مباشرة (الأزرار تبدأ عند 156)
+private const val FADE_START = 85f   // من هنا تبدأ الضبابية تختفي تدريجياً للأسفل
 private const val BLUR_RADIUS = 48f   // قوة الضبابية
 private const val TINT_ALPHA = 0.18f  // تعتيم خفيف
 

@@ -40,6 +40,7 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -586,8 +587,12 @@ private fun gooEffect(blurPx: Float): RenderEffect {
 // ---------------------------------------------------------------------------
 
 @Composable
-fun LiquidMenu(top: List<MenuItem>, rows: List<MenuItem>, danger: MenuItem, onPrimary: () -> Unit) {
+fun LiquidMenu(
+    top: List<MenuItem>, rows: List<MenuItem>, danger: MenuItem, onPrimary: () -> Unit,
+    onExpandedChange: (Boolean) -> Unit = {},
+) {
     var phase by remember { mutableStateOf(Phase.Closed) }
+    LaunchedEffect(phase) { onExpandedChange(phase != Phase.Closed) }
     val clock = remember { Animatable(0f) }
     var residual by remember { mutableStateOf<Residual?>(null) }
     var ghost by remember { mutableStateOf<Ghost?>(null) }

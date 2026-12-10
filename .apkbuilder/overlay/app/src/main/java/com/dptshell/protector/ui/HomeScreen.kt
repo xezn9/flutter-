@@ -2,6 +2,11 @@ package com.dptshell.protector.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -73,7 +78,22 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
     val scrollState = rememberScrollState()
     fun pick() { if (!busy) pickFileLauncher.launch(arrayOf("*/*")) }
 
+    val page = rememberGraphicsLayer()
+    var menuExpanded by remember { mutableStateOf(false) }
+    // يختفي المستطيل الضبابي أثناء فتح القائمة حتى لا تتضبب
+    val blurAlpha = animateFloatAsState(if (menuExpanded) 0f else 1f, tween(150), label = "topBlur")
+
     Box(Modifier.fillMaxSize()) {
+      // نسجّل محتوى الصفحة كاملاً في طبقة ليعيد المستطيل العلوي رسمه مضبباً
+      Box(
+          Modifier
+              .fillMaxSize()
+              .drawWithContent {
+                  page.record { this@drawWithContent.drawContent() }
+                  drawLayer(page)
+              }
+              .background(Color.Black)
+      ) {
         // الصفحة كلها قطعة واحدة قابلة للتمرير تمتد على كامل الشاشة (تحت شريط الحالة وشريط التنقل)،
         // والعنوان أول عنصر فيها فيصعد مع المحتوى بدل أن يبقى ثابتاً.
         Column(
@@ -239,10 +259,19 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
             danger = MenuItem("إعادة الخيارات", Icons.Default.Delete) {
                 abiMode = AbiMode.ALL; keepClasses = false; smaller = false; noSign = false
             },
-            onPrimary = { pick() }
+            onPrimary = { pick() },
+            onExpandedChange = { menuExpanded = it }
         )
         }
     }
+      }
+
+      TopBlurBar(
+          source = page,
+          scroll = { scrollState.value },
+          alpha = { blurAlpha.value },
+          modifier = Modifier.align(Alignment.TopCenter)
+      )
     }
 }
 

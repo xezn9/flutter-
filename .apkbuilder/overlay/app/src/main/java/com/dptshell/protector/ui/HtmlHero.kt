@@ -33,7 +33,7 @@ fun HtmlHero(scroll: ScrollState, modifier: Modifier = Modifier) {
             modifier = Modifier.fillMaxSize(),
             factory = { context ->
                 WebView(context).apply {
-                    setBackgroundColor(android.graphics.Color.BLACK)
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
                     // رسم برمجي حتى يتوافق مع طبقة الضبابية العلوية
                     setLayerType(View.LAYER_TYPE_SOFTWARE, null)
                     settings.javaScriptEnabled = true

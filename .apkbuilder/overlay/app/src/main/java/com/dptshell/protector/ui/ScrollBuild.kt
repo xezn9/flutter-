@@ -85,7 +85,7 @@ fun Modifier.scrollBuild(
             measure.getSegment(0f, measure.length * (p * 1.5f).coerceAtMost(1f), part, true)
             drawPath(
                 part,
-                color = IosPurple,
+                color = androidx.compose.ui.graphics.Color(0xFFF39419),
                 alpha = ((1f - p) * 3f).coerceAtMost(1f),
                 style = Stroke(2.dp.toPx())
             )

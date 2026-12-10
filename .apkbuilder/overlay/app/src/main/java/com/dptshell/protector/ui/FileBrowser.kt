@@ -11,6 +11,23 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.ui.unit.IntOffset
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,7 +36,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Android
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
@@ -66,26 +82,73 @@ fun FileBrowserSheet(onPick: (File) -> Unit, onDismiss: () -> Unit) {
         ActivityResultContracts.RequestPermission()
     ) { granted -> hasAccess = granted }
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    // الإغلاق مسموح فقط من الشريط الأبيض
+    var allowClose by remember { mutableStateOf(false) }
+    var dragY by remember { mutableFloatStateOf(0f) }
+    val scope = rememberCoroutineScope()
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { it != SheetValue.Hidden || allowClose }
+    )
+    val dragState = rememberDraggableState { dragY = (dragY + it).coerceAtLeast(0f) }
+    fun close() {
+        allowClose = true
+        scope.launch {
+            sheetState.hide()
+            onDismiss()
+        }
+    }
+
+    // القياسات مأخوذة من الصورة المرجعية (عرضها 900) وتتناسب مع عرض أي شاشة
+    val window = LocalWindowInfo.current.containerSize
+    val density = LocalDensity.current
+    val unit = window.width / 900f
+    val sheetHeight = with(density) { (window.height - 398 * unit).toDp() }
+    fun ref(v: Int) = with(density) { (v * unit).toDp() }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (allowClose) onDismiss() },
+        sheetGesturesEnabled = false,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
         sheetState = sheetState,
         containerColor = IosRowBg,
-        dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.35f)) },
-        modifier = Modifier.fillMaxHeight(0.92f)
+        shape = SheetShape,
+        scrimColor = Color.Transparent,
+        tonalElevation = 0.dp,
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+        dragHandle = {
+            // مساحة لمس أكبر من الشريط حتى يسهل سحبه
+            Box(
+                Modifier
+                    .draggable(
+                        state = dragState,
+                        orientation = Orientation.Vertical,
+                        onDragStopped = { velocity ->
+                            if (dragY > window.height * 0.12f || velocity > 1200f) close()
+                            else animate(dragY, 0f) { value, _ -> dragY = value }
+                        }
+                    )
+                    .clickable(interactionSource = null, indication = null) { close() }
+                    .padding(start = ref(100), end = ref(100), top = ref(27), bottom = ref(24))
+            ) {
+                Box(
+                    Modifier
+                        .size(width = ref(200), height = ref(20))
+                        .background(Color.White, RoundedCornerShape(50))
+                )
+            }
+        },
+        modifier = Modifier.height(sheetHeight).offset { IntOffset(0, dragY.roundToInt()) }
     ) {
         BackHandler {
             if (currentDir.absolutePath != rootDir.absolutePath) {
                 currentDir = currentDir.parentFile ?: rootDir
-            } else {
-                onDismiss()
             }
         }
 
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (currentDir.absolutePath != rootDir.absolutePath) {
@@ -108,9 +171,6 @@ fun FileBrowserSheet(onPick: (File) -> Unit, onDismiss: () -> Unit) {
                     TextButton(onClick = { currentDir = downloadsDir }) {
                         Text("التنزيلات", color = IosPurple, fontSize = 13.sp)
                     }
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "إغلاق", tint = Color.White)
                 }
             }
             HorizontalDivider(color = IosDivider, thickness = 0.6.dp)
@@ -151,6 +211,20 @@ fun FileBrowserSheet(onPick: (File) -> Unit, onDismiss: () -> Unit) {
             }
             Spacer(Modifier.navigationBarsPadding().height(8.dp))
         }
+    }
+}
+
+/** زوايا علوية كبيرة، والحافتان تطلعان شوي خارج الشاشة مثل الصورة المرجعية. */
+private object SheetShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val out = size.width * 10f / 900f
+        val r = CornerRadius(size.width * 215f / 900f)
+        return Outline.Rounded(
+            RoundRect(
+                left = -out, top = 0f, right = size.width + out, bottom = size.height,
+                topLeftCornerRadius = r, topRightCornerRadius = r
+            )
+        )
     }
 }
 

@@ -1,6 +1,12 @@
 package com.dptshell.protector.ui
 
+import android.annotation.SuppressLint
 import android.app.Activity
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.viewinterop.AndroidView
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
@@ -148,9 +154,78 @@ private fun KtHeroBackground(scroll: ScrollState) {
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * شاشة الإعدادات = ملف krung-travel.html كما هو (assets/krung/index.html) داخل WebView.
+ * الذي تغيّر فيه: مسارات الصور صارت محلية (assets/krung/img) + إخفاء الشريط العلوي.
+ * زر الإرسال الأسود في بطاقة البحث يفتح نموذج الإعدادات (Token / المستودع / الفرع...).
+ */
 @Composable
 fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
+    var showForm by remember { mutableStateOf(false) }
+    LightNavBarIcons()
+    Box(Modifier.fillMaxSize()) {
+        KrungWebView(onOpenForm = { showForm = true })
+        if (showForm) {
+            BackHandler { showForm = false }
+            SettingsForm(settings = settings, onBack = onBack, onClose = { showForm = false })
+        }
+    }
+}
+
+@Composable
+private fun LightNavBarIcons() {
+    // الخلفية فاتحة بالأسفل، فنجعل أيقونات شريط التنقل داكنة طوال بقاء هذه الشاشة
+    val view = LocalView.current
+    DisposableEffect(view) {
+        var c = view.context
+        while (c is ContextWrapper && c !is Activity) c = c.baseContext
+        val window = (c as? Activity)?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        val previous = controller?.isAppearanceLightNavigationBars
+        controller?.isAppearanceLightNavigationBars = true
+        onDispose { controller?.isAppearanceLightNavigationBars = previous ?: false }
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+@Composable
+private fun KrungWebView(onOpenForm: () -> Unit) {
+    val openForm by rememberUpdatedState(onOpenForm)
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { context ->
+            WebView(context).apply {
+                val web = this
+                setBackgroundColor(0xFFF7D9C6.toInt())
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = true
+                addJavascriptInterface(object {
+                    @JavascriptInterface
+                    fun openSettings() {
+                        web.post { openForm() }
+                    }
+                }, "AndroidSettings")
+                webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView, url: String) {
+                        view.evaluateJavascript(
+                            "(function(){if(window.__ktBound)return;window.__ktBound=true;" +
+                                "document.addEventListener('click',function(e){" +
+                                "var b=e.target&&e.target.closest&&e.target.closest('.kt-send');" +
+                                "if(b){AndroidSettings.openSettings();}},true);})();",
+                            null
+                        )
+                    }
+                }
+                loadUrl("file:///android_asset/krung/index.html")
+            }
+        },
+        onRelease = { it.destroy() }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SettingsForm(settings: Settings, onBack: () -> Unit, onClose: () -> Unit) {
     var token by remember { mutableStateOf(settings.token) }
     var owner by remember { mutableStateOf(settings.owner) }
     var repo by remember { mutableStateOf(settings.repo) }
@@ -189,18 +264,6 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
         }
     }
 
-    // الخلفية فاتحة بالأسفل، فنجعل أيقونات شريط التنقل داكنة طوال بقاء هذه الشاشة
-    val view = LocalView.current
-    DisposableEffect(view) {
-        var c = view.context
-        while (c is ContextWrapper && c !is Activity) c = c.baseContext
-        val window = (c as? Activity)?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        val previous = controller?.isAppearanceLightNavigationBars
-        controller?.isAppearanceLightNavigationBars = true
-        onDispose { controller?.isAppearanceLightNavigationBars = previous ?: false }
-    }
-
     val scrollState = rememberScrollState()
 
     Box(Modifier.fillMaxSize()) {
@@ -229,7 +292,7 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.16f))
                         .border(1.2.dp, Color.White.copy(alpha = 0.7f), CircleShape)
-                        .clickable(onClick = onBack),
+                        .clickable(onClick = onClose),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(

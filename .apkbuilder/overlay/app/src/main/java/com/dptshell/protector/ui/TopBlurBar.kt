@@ -30,10 +30,11 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 
 // القيم بمقياس شاشة عرضها 1080 (نفس مقياس LiquidMenu) — عدّلها لتغيير الشكل
-private const val BAR_HEIGHT = 154f   // ينتهي فوق الأزرار مباشرة (الأزرار تبدأ عند 156)
-private const val FADE_START = 85f   // من هنا تبدأ الضبابية تختفي تدريجياً للأسفل
+private const val BAR_HEIGHT = 320f   // ارتفاع المستطيل من أعلى الشاشة
+private const val FADE_START = 110f   // من هنا تبدأ الضبابية تختفي تدريجياً للأسفل
 private const val BLUR_RADIUS = 48f   // قوة الضبابية
 private const val TINT_ALPHA = 0.18f  // تعتيم خفيف
+private const val SHOW_AFTER = 100f   // مسافة التمرير حتى تظهر الضبابية كاملة
 
 /** ضبابية متدرجة: نصف قطرها كامل بالأعلى ويصل للصفر عند الحافة السفلية (Android 13+). */
 private const val PROGRESSIVE_BLUR = """
@@ -93,7 +94,11 @@ fun TopBlurBar(
         modifier
             .fillMaxWidth()
             .height(approxHeight)
-            .graphicsLayer { this.alpha = alpha() }
+            // مخفي والصفحة بأعلاها (الأزرار واضحة)، ويظهر تدريجياً مع رفعها
+            .graphicsLayer {
+                val shown = (scroll() / (size.width * SHOW_AFTER / 1080f)).coerceIn(0f, 1f)
+                this.alpha = alpha() * shown
+            }
     ) {
         val u = constraints.maxWidth / 1080f
         val w = constraints.maxWidth.toFloat()

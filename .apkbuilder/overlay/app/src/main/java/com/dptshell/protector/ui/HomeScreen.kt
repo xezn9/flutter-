@@ -18,6 +18,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
@@ -27,6 +28,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,8 +39,6 @@ import com.dptshell.protector.ProtectState
 import com.dptshell.protector.Settings
 import com.dptshell.protector.ui.theme.*
 import com.dptshell.protector.util.FileUtils
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.catalog.components.LiquidToggle
 import kotlinx.coroutines.launch
 
@@ -70,11 +70,8 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
     }
 
     val headerSpace = (LocalConfiguration.current.screenWidthDp * 300 / 1080).dp
-    val topBlurHeight = (LocalConfiguration.current.screenWidthDp * 480 / 1080).dp
+    val topFogHeight = (LocalConfiguration.current.screenWidthDp * 460 / 1080).dp
     val scrollState = rememberScrollState()
-    // خلفية خاصة بهذا العمود وحده (وليست LocalBackdrop العامة)، تلتقط المحتوى الحقيقي القابل
-    // للتمرير (العنوان والبطاقات) ليضبّبه TopFadeBlur فعلاً أثناء مروره تحته
-    val contentBackdrop = rememberLayerBackdrop()
     fun pick() { if (!busy) pickFileLauncher.launch(arrayOf("*/*")) }
 
     Box(Modifier.fillMaxSize()) {
@@ -83,7 +80,6 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(contentBackdrop)
                 .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp)
@@ -210,11 +206,10 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
             Spacer(Modifier.navigationBarsPadding().height(12.dp))
         }
 
-        // ضباب ثابت أعلى الشاشة فوق المحتوى القابل للتمرير (لا يتحرك مع التمرير)، يضبّب العنوان
-        // والبطاقات الحقيقية وهي تمر تحته، ويتلاشى تدريجياً من أسفله فقط
-        TopFadeBlur(
-            backdrop = contentBackdrop,
-            height = topBlurHeight,
+        // ضبابية زخرفية ثابتة أعلى الشاشة فوق المحتوى (لا تتحرك مع التمرير)، معتمة عند الحافة
+        // العلوية وتتلاشى تدريجياً حتى تختفي تماماً عند أسفلها فقط
+        TopFogHaze(
+            height = topFogHeight,
             modifier = Modifier.align(Alignment.TopCenter)
         )
 
@@ -260,6 +255,28 @@ private enum class AbiMode(val excludeAbi: String) {
     ALL(""),
     NO_X86("x86,x86_64"),
     ARM64_ONLY("arm,x86,x86_64")
+}
+
+/**
+ * ضبابية مزخرفة بسيطة: ليست تضبيباً حياً لما تحتها (لا تعتمد على أي نظام زجاج/خلفية)، بل طبقة
+ * لون منتشر (blur) فوق تدرّج شفافية رأسي - معتمة بالكامل عند الحافة العلوية، وتتلاشى تدريجياً
+ * حتى تختفي تماماً عند أسفلها فقط. لا تتلاشى من الأعلى ولا من الجانبين.
+ */
+@Composable
+private fun TopFogHaze(height: Dp, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(height)
+            .blur(36.dp)
+            .background(
+                Brush.verticalGradient(
+                    0f to IosPurple.copy(alpha = 0.30f),
+                    0.5f to IosPurple.copy(alpha = 0.10f),
+                    1f to Color.Transparent
+                )
+            )
+    )
 }
 
 @Composable

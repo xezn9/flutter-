@@ -116,10 +116,21 @@ fun FileBrowserSheet(onPick: (File) -> Unit, onDismiss: () -> Unit) {
         scrimColor = Color.Transparent,
         tonalElevation = 0.dp,
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-        dragHandle = {
+        dragHandle = null,
+        modifier = Modifier.offset { IntOffset(0, dragY.roundToInt()) }
+    ) {
+        BackHandler {
+            if (currentDir.absolutePath != rootDir.absolutePath) {
+                currentDir = currentDir.parentFile ?: rootDir
+            }
+        }
+
+        // الارتفاع على المحتوى وليس على الـ sheet، حتى يبقى لاصقاً بأسفل الشاشة
+        Column(Modifier.fillMaxWidth().height(sheetHeight).padding(horizontal = 12.dp)) {
             // مساحة لمس أكبر من الشريط حتى يسهل سحبه
             Box(
                 Modifier
+                    .align(Alignment.CenterHorizontally)
                     .draggable(
                         state = dragState,
                         orientation = Orientation.Vertical,
@@ -137,16 +148,6 @@ fun FileBrowserSheet(onPick: (File) -> Unit, onDismiss: () -> Unit) {
                         .background(Color.White, RoundedCornerShape(50))
                 )
             }
-        },
-        modifier = Modifier.height(sheetHeight).offset { IntOffset(0, dragY.roundToInt()) }
-    ) {
-        BackHandler {
-            if (currentDir.absolutePath != rootDir.absolutePath) {
-                currentDir = currentDir.parentFile ?: rootDir
-            }
-        }
-
-        Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -200,7 +201,7 @@ fun FileBrowserSheet(onPick: (File) -> Unit, onDismiss: () -> Unit) {
                         )
                     }
                 } else {
-                    LazyColumn(Modifier.fillMaxSize()) {
+                    LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
                         items(entries, key = { it.absolutePath }) { entry ->
                             FileRow(entry) {
                                 if (entry.isDirectory) currentDir = entry else onPick(entry)

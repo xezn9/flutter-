@@ -2,6 +2,11 @@ package com.dptshell.protector.ui
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -64,10 +69,24 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
         }
     }
 
+    val page = rememberGraphicsLayer()
+    val scrollState = rememberScrollState()
+
+    Box(Modifier.fillMaxSize()) {
+      // نسجّل محتوى الصفحة في طبقة ليعيد المستطيل العلوي رسمه مضبباً
+      Box(
+          Modifier
+              .fillMaxSize()
+              .drawWithContent {
+                  page.record { this@drawWithContent.drawContent() }
+                  drawLayer(page)
+              }
+              .background(Color.Black)
+      ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp)
                 .padding(top = 16.dp, bottom = 24.dp),
@@ -201,6 +220,15 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
             }
             }
         }
+      }
+
+      TopBlurBar(
+          source = page,
+          scroll = { scrollState.value },
+          alpha = { 1f },
+          modifier = Modifier.align(Alignment.TopCenter)
+      )
+    }
 
     if (showRepoPicker) {
         AlertDialog(

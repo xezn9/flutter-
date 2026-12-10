@@ -14,8 +14,12 @@ object FileUtils {
         context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw IllegalStateException("تعذر فتح الملف المختار")
 
-    /** Best-effort display name for a content Uri (falls back to "app.apk"). */
+    /** Best-effort display name for a content/file Uri (falls back to "app.apk"). */
     fun displayName(context: Context, uri: Uri): String {
+        // الملفات القادمة من متصفح الملفات المدمج هي file:// مباشرة، لا جدوى من استعلام الـ cursor عليها
+        if (uri.scheme == "file") {
+            uri.path?.let { path -> return File(path).name }
+        }
         context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
             val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
             if (nameIndex >= 0 && cursor.moveToFirst()) {

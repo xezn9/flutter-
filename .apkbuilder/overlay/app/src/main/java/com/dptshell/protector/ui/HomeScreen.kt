@@ -2,13 +2,12 @@ package com.dptshell.protector.ui
 
 import android.content.Intent
 import android.net.Uri
+import java.io.File
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,7 +42,6 @@ import com.dptshell.protector.ProtectOptions
 import com.dptshell.protector.ProtectState
 import com.dptshell.protector.Settings
 import com.dptshell.protector.ui.theme.*
-import com.dptshell.protector.util.FileUtils
 import com.kyant.backdrop.catalog.components.LiquidToggle
 import kotlinx.coroutines.launch
 
@@ -65,18 +63,12 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
 
     val busy = state is ProtectState.Uploading || state is ProtectState.Building || state is ProtectState.Downloading
 
-    val pickFileLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            pickedUri = uri
-            pickedName = FileUtils.displayName(context, uri)
-        }
-    }
+    // متصفح الملفات المدمج هو الطريقة الوحيدة لاختيار ملف الآن (بدل منتقي النظام)
+    var showFileBrowser by remember { mutableStateOf(false) }
 
     val headerSpace = (LocalConfiguration.current.screenWidthDp * 300 / 1080).dp
     val scrollState = rememberScrollState()
-    fun pick() { if (!busy) pickFileLauncher.launch(arrayOf("*/*")) }
+    fun pick() { if (!busy) showFileBrowser = true }
 
     val page = rememberGraphicsLayer()
     var menuExpanded by remember { mutableStateOf(false) }
@@ -133,12 +125,21 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
                 }
             }
 
-            GlassButton(
-                onClick = { pickFileLauncher.launch(arrayOf("*/*")) },
-                enabled = !busy,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(pickedName ?: "اختر ملف APK أو AAB", fontWeight = FontWeight.Medium, maxLines = 1)
+            if (pickedName != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Default.Android, contentDescription = null, tint = IosGreen, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        pickedName ?: "",
+                        color = IosSecondaryText,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -272,6 +273,17 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
           alpha = { blurAlpha.value },
           modifier = Modifier.align(Alignment.TopCenter)
       )
+
+      if (showFileBrowser) {
+          FileBrowserSheet(
+              onPick = { file: File ->
+                  pickedUri = Uri.fromFile(file)
+                  pickedName = file.name
+                  showFileBrowser = false
+              },
+              onDismiss = { showFileBrowser = false }
+          )
+      }
     }
 }
 

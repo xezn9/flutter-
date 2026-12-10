@@ -17,6 +17,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import com.dptshell.protector.ui.theme.IosPurple
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -89,7 +91,8 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                 .verticalScroll(scrollState)
                 .statusBarsPadding()
                 .padding(horizontal = 16.dp)
-                .padding(top = 16.dp, bottom = 24.dp),
+                .navigationBarsPadding()
+                .padding(top = 16.dp, bottom = 96.dp), // مساحة إضافية حتى يظهر البناء كاملاً
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // زر الرجوع صار عنصراً عادياً ضمن المحتوى القابل للتمرير فيصعد معه بدل أن يبقى عائماً،
@@ -104,19 +107,35 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
             Text(
                 "الإعدادات",
                 style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                // العنوان يصغر ويخفت كلما صعدت
+                modifier = Modifier.graphicsLayer {
+                    val t = (scrollState.value / 120.dp.toPx()).coerceIn(0f, 1f)
+                    alpha = 1f - 0.8f * t
+                    scaleX = 1f - 0.2f * t
+                    scaleY = 1f - 0.2f * t
+                    transformOrigin = TransformOrigin(1f, 0.5f) // يثبت من جهة اليمين
+                }
             )
 
             Column(
                 modifier = Modifier
+                    .scrollBuild(scrollState, order = 1, move = false, outline = true)
                     .glass()
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
             Text(
+                "الدخول إلى GitHub",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.scrollBuild(scrollState, order = 1)
+            )
+            Text(
                 "أنشئ Personal Access Token من GitHub بصلاحيات repo + workflow فقط (هذا كل ما يحتاجه التطبيق)، " +
                     "وتأكد أن مشروع dpt-shell على الفرع المحدد فيه ملف .github/workflows/$workflowFile",
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.scrollBuild(scrollState, order = 2)
             )
 
             OutlinedTextField(
@@ -130,7 +149,7 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                         Text(if (showToken) "إخفاء" else "إظهار")
                     }
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().scrollBuild(scrollState, order = 3)
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -142,7 +161,7 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                             "?scopes=repo,workflow&description=dpt-shell-app"
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().scrollBuild(scrollState, order = 4)
                 ) {
                     Text("إنشاء Token جديد (repo + workflow)")
                 }
@@ -151,16 +170,33 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                         "GitHub لا يسمح بإصدار التوكن تلقائياً بدون ضغطك على Generate token - هذا مقصود لحمايتك. " +
                         "بعد إنشائه، انسخه والصقه بالأعلى. تعمّدت عدم طلب \"كل الصلاحيات\": هاتان الصلاحيتان " +
                         "تكفي التطبيق تماماً، وتوكن أضيق صلاحية أقل خطورة لو تسرّب.",
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.scrollBuild(scrollState, order = 5)
                 )
             }
+
+            }
+
+            Column(
+                modifier = Modifier
+                    .scrollBuild(scrollState, order = 5, move = false, outline = true)
+                    .glass()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+            Text(
+                "المستودع",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.scrollBuild(scrollState, order = 5)
+            )
 
             OutlinedTextField(
                 value = owner,
                 onValueChange = { owner = it },
                 label = { Text("اسم المستخدم/المنظمة (owner)") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().scrollBuild(scrollState, order = 6)
             )
 
             OutlinedTextField(
@@ -168,14 +204,14 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                 onValueChange = { repo = it },
                 label = { Text("اسم المستودع (repo)") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().scrollBuild(scrollState, order = 7)
             )
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 GlassButton(
                     onClick = { loadRepos() },
                     enabled = !repoListLoading,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().scrollBuild(scrollState, order = 8)
                 ) {
                     if (repoListLoading) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
@@ -188,12 +224,28 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                 }
             }
 
+            }
+
+            Column(
+                modifier = Modifier
+                    .scrollBuild(scrollState, order = 8, move = false, outline = true)
+                    .glass()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+            Text(
+                "الفرع وملف البناء",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.scrollBuild(scrollState, order = 8)
+            )
+
             OutlinedTextField(
                 value = branch,
                 onValueChange = { branch = it },
                 label = { Text("الفرع (branch)") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().scrollBuild(scrollState, order = 9)
             )
 
             OutlinedTextField(
@@ -201,8 +253,9 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                 onValueChange = { workflowFile = it },
                 label = { Text("اسم ملف الـ workflow") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().scrollBuild(scrollState, order = 10)
             )
+            }
 
             GlassButton(
                 tint = IosPurple.copy(alpha = 0.6f),
@@ -214,10 +267,9 @@ fun SettingsScreen(settings: Settings, onBack: () -> Unit) {
                     settings.workflowFile = workflowFile
                     onBack()
                 },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().scrollBuild(scrollState, order = 11)
             ) {
                 Text("حفظ")
-            }
             }
         }
       }

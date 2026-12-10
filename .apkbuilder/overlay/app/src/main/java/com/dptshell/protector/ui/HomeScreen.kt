@@ -268,11 +268,12 @@ private fun TopFogHaze(height: Dp, modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .height(height)
-            .blur(36.dp)
+            .blur(40.dp)
             .background(
                 Brush.verticalGradient(
-                    0f to IosPurple.copy(alpha = 0.30f),
-                    0.5f to IosPurple.copy(alpha = 0.10f),
+                    0f to IosPurple.copy(alpha = 0.70f),
+                    0.3f to IosPurple.copy(alpha = 0.50f),
+                    0.6f to IosPurple.copy(alpha = 0.22f),
                     1f to Color.Transparent
                 )
             )

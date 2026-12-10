@@ -403,12 +403,10 @@ private fun ToggleRow(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // النقر على الأيقونة/النص يقلب الخيار. الـ LiquidToggle يعالج لمسه وسحبه بنفسه،
-            // لذلك لا نجعل الصف كله clickable حتى لا ينقلب الخيار مرتين عند الضغط على المفتاح.
+            // المفتاح وحده يغيّر الخيار (ضغط أو سحب)، أما الأيقونة والنص فلا يستجيبان للمس
             Row(
                 modifier = Modifier
                     .weight(1f)
-                    .clickable { onCheckedChange(!checked) }
                     .padding(start = 14.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

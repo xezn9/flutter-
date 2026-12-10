@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,7 +69,6 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
     }
 
     val headerSpace = (LocalConfiguration.current.screenWidthDp * 300 / 1080).dp
-    val topFogHeight = (LocalConfiguration.current.screenWidthDp * 460 / 1080).dp
     val scrollState = rememberScrollState()
     fun pick() { if (!busy) pickFileLauncher.launch(arrayOf("*/*")) }
 
@@ -206,12 +204,9 @@ fun HomeScreen(settings: Settings, onOpenSettings: () -> Unit) {
             Spacer(Modifier.navigationBarsPadding().height(12.dp))
         }
 
-        // ضبابية زخرفية ثابتة أعلى الشاشة فوق المحتوى (لا تتحرك مع التمرير)، معتمة عند الحافة
-        // العلوية وتتلاشى تدريجياً حتى تختفي تماماً عند أسفلها فقط
-        TopFogHaze(
-            height = topFogHeight,
-            modifier = Modifier.align(Alignment.TopCenter)
-        )
+        // توهّج زخرفي ثابت أعلى الشاشة فوق المحتوى (لا يتحرك مع التمرير) — نفس توهّج صفحة
+        // "Acerca de/About" في HyperSpring (LiveBackground: الضوء العلوي خلف العنوان)
+        TopGlowHaze(modifier = Modifier.align(Alignment.TopCenter))
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         // تتحرك أزرار القائمة (+ و ⋯) مع المحتوى بدل أن تبقى ثابتة فوقه، بنفس مقدار التمرير
@@ -258,22 +253,30 @@ private enum class AbiMode(val excludeAbi: String) {
 }
 
 /**
- * ضبابية مزخرفة بسيطة: ليست تضبيباً حياً لما تحتها (لا تعتمد على أي نظام زجاج/خلفية)، بل طبقة
- * لون منتشر (blur) فوق تدرّج شفافية رأسي - معتمة بالكامل عند الحافة العلوية، وتتلاشى تدريجياً
- * حتى تختفي تماماً عند أسفلها فقط. لا تتلاشى من الأعلى ولا من الجانبين.
+ * نفس توهّج الضوء العلوي في صفحة "Acerca de/About" من تطبيق HyperSpring
+ * (LiveBackground.light، المسمّاة في شيفرتهم «Luz 1: arriba, por detrás del título»): بقعة
+ * دائرية ناعمة الحواف (تدرّج شعاعي + Blur)، مركزها أعلى حافة الشاشة بقليل بحيث لا يظهر منها
+ * إلا نصفها السفلي. لهذا السبب بالذات تبدو معتمة قرب الأعلى (نحن داخل التدرّج، قريبون من
+ * مركزه) وتتلاشى تدريجياً فقط كلما اتجهنا للأسفل حتى تختفي تماماً عند حافة البقعة السفلية -
+ * دون أي تلاشٍ من الجانبين (دائرية متمركزة أفقياً) ودون تلاشٍ ظاهر من الأعلى (ذلك الجزء مقصوص
+ * خارج الشاشة فعلياً، وليس لأن التدرّج معتم هناك). ثابتة لا تتحرك مع التمرير، تماماً كخلفية
+ * الصفحة في HyperSpring.
  */
 @Composable
-private fun TopFogHaze(height: Dp, modifier: Modifier = Modifier) {
+private fun TopGlowHaze(modifier: Modifier = Modifier) {
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp.dp
+    val glowRadius = 190.dp
+    // نفس مركز "Luz 1" الأصلي: y1 ≈ h * 0.22
+    val centerY = screenHeightDp * 0.22f
     Box(
         modifier
-            .fillMaxWidth()
-            .height(height)
-            .blur(40.dp)
+            .offset(y = centerY - glowRadius)
+            .size(glowRadius * 2)
+            .blur(50.dp)
             .background(
-                Brush.verticalGradient(
-                    0f to IosPurple.copy(alpha = 0.70f),
-                    0.3f to IosPurple.copy(alpha = 0.50f),
-                    0.6f to IosPurple.copy(alpha = 0.22f),
+                Brush.radialGradient(
+                    0f to IosPurple.copy(alpha = 0.62f),
+                    0.45f to IosPurple.copy(alpha = 0.32f),
                     1f to Color.Transparent
                 )
             )

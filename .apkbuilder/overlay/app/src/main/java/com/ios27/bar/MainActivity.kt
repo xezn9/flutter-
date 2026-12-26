@@ -53,6 +53,24 @@ fun Screen() {
     Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("أيقونات iOS 27", style = MaterialTheme.typography.headlineMedium)
+        var bat by remember { mutableStateOf(prefs.getBoolean("bat", false)) }
+        var hide by remember { mutableStateOf(prefs.getBoolean("hide", true)) }
+        fun setBattery(b: Boolean, h: Boolean) = run({ battery(b, h) }) {
+            if (it) { bat = b; hide = h; prefs.edit().putBoolean("bat", b).putBoolean("hide", h).apply() }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("بطارية iOS 27", Modifier.weight(1f))
+            Switch(bat, { setBattery(it, hide) }, enabled = !busy)
+        }
+        if (bat) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("إخفاء بطارية النظام", Modifier.weight(1f))
+                Switch(hide, { setBattery(true, it) }, enabled = !busy)
+            }
+            Adjust(prefs, "x", "المكان أفقياً", 50, 0f..1000f)
+            Adjust(prefs, "y", "المكان عمودياً", 37, 0f..100f)
+            Adjust(prefs, "w", "الحجم", 70, 40f..120f)
+        }
         for (g in groups) Row(verticalAlignment = Alignment.CenterVertically) {
             val preview = remember { g.icons.values.last()().asImageBitmap() }
             Image(preview, null, Modifier.size(28.dp))
@@ -65,8 +83,19 @@ fun Screen() {
         }, Modifier.fillMaxWidth(), enabled = !busy && left == 0) { Text("تطبيق") }
         if (left > 0) Button({ run({ confirm(token) }) { if (it) left = 0 } },
             Modifier.fillMaxWidth(), enabled = !busy) { Text("تمام، خليها ($left)") }
-        OutlinedButton({ run({ restore(token) }) { if (it) left = 0 } },
+        OutlinedButton({
+            run({ restore(token) + battery(false, false) }) {
+                if (it) { left = 0; bat = false; prefs.edit().putBoolean("bat", false).apply() }
+            }
+        },
             Modifier.fillMaxWidth(), enabled = !busy) { Text("رجوع للأصلي") }
         if (msg.isNotEmpty()) Text(msg, color = MaterialTheme.colorScheme.error)
     }
+}
+
+@Composable
+fun Adjust(prefs: android.content.SharedPreferences, key: String, title: String, def: Int, range: ClosedFloatingPointRange<Float>) {
+    var v by remember { mutableFloatStateOf(prefs.getInt(key, def).toFloat()) }
+    Text("$title: ${v.toInt()}")
+    Slider(v, { v = it; prefs.edit().putInt(key, it.toInt()).apply() }, valueRange = range)
 }

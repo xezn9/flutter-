@@ -45,3 +45,18 @@ fun apply(c: Context, on: Set<String>, token: Long): String {
 
 fun confirm(token: Long) = su("touch $DIR/ios27_ok_$token; rm -f $PENDING")
 fun restore(token: Long) = su("$disableAll\ntouch $DIR/ios27_ok_$token; rm -f $PENDING")
+
+private const val SVC = "com.ios27.bar/com.ios27.bar.BatteryService"
+
+// يضيف أو يشيل عنصر من قائمة بالإعدادات بدون ما يمسح الباقي
+private fun edit(key: String, sep: String, item: String, add: Boolean): String {
+    val extra = if (add) "; echo '$item'" else ""
+    return "L=\$( { settings get secure $key | tr '$sep' '\\n' | grep -vxF -e '$item' -e null -e ''$extra; } | tr '\\n' '$sep'); " +
+        "L=\${L%$sep}; if [ -n \"\$L\" ]; then settings put secure $key \"\$L\"; else settings delete secure $key >/dev/null; fi"
+}
+
+fun battery(on: Boolean, hide: Boolean) = su(
+    edit("enabled_accessibility_services", ":", SVC, on) + "\n" +
+        (if (on) "settings put secure accessibility_enabled 1\n" else "") +
+        edit("icon_blacklist", ",", "battery", on && hide)
+)

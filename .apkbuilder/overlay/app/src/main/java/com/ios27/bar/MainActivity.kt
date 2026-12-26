@@ -1,0 +1,71 @@
+package com.ios27.bar
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.*
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(s: Bundle?) {
+        super.onCreate(s)
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Surface(Modifier.fillMaxSize()) { Screen() }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Screen() {
+    val c = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var on by remember { mutableStateOf(setOf("wifi")) }
+    var left by remember { mutableIntStateOf(0) }
+    var token by remember { mutableLongStateOf(0L) }
+    var busy by remember { mutableStateOf(false) }
+    var msg by remember { mutableStateOf("") }
+
+    fun run(work: () -> String, after: (Boolean) -> Unit) = scope.launch {
+        busy = true
+        val out = withContext(Dispatchers.IO) { work() }
+        val bad = out.contains("Error") || out.contains("Exception")
+        msg = if (bad) out.take(600) else ""
+        after(!bad)
+        busy = false
+    }
+    LaunchedEffect(left) { if (left > 0) { delay(1000); left-- } }
+
+    Column(Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("أيقونات iOS 27", style = MaterialTheme.typography.headlineMedium)
+        for (g in groups) Row(verticalAlignment = Alignment.CenterVertically) {
+            val preview = remember { g.icons.values.last()().asImageBitmap() }
+            Image(preview, null, Modifier.size(28.dp))
+            Text(g.title, Modifier.weight(1f).padding(horizontal = 12.dp))
+            Switch(g.id in on, { on = if (it) on + g.id else on - g.id })
+        }
+        Button({
+            token = System.currentTimeMillis()
+            run({ apply(c, on, token) }) { left = 30 }
+        }, Modifier.fillMaxWidth(), enabled = !busy && left == 0) { Text("تطبيق") }
+        if (left > 0) Button({ run({ confirm(token) }) { if (it) left = 0 } },
+            Modifier.fillMaxWidth(), enabled = !busy) { Text("تمام، خليها ($left)") }
+        OutlinedButton({ run({ restore(token) }) { if (it) left = 0 } },
+            Modifier.fillMaxWidth(), enabled = !busy) { Text("رجوع للأصلي") }
+        if (msg.isNotEmpty()) Text(msg, color = MaterialTheme.colorScheme.error)
+    }
+}

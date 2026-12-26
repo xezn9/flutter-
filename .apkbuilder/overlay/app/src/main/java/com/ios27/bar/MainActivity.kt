@@ -56,7 +56,10 @@ fun Screen() {
         var bat by remember { mutableStateOf(prefs.getBoolean("bat", false)) }
         var hide by remember { mutableStateOf(prefs.getBoolean("hide", true)) }
         fun setBattery(b: Boolean, h: Boolean) = run({ battery(b, h) }) {
-            if (it) { bat = b; hide = h; prefs.edit().putBoolean("bat", b).putBoolean("hide", h).apply() }
+            if (it) {
+                bat = b; hide = h; prefs.edit().putBoolean("bat", b).putBoolean("hide", h).apply()
+                run({ space(b && h, prefs.getInt("gap", 110)) }) {}
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("بطارية iOS 27", Modifier.weight(1f))
@@ -74,6 +77,11 @@ fun Screen() {
             Adjust(prefs, "x", "المكان أفقياً", 270, 0f..1000f)
             Adjust(prefs, "y", "المكان عمودياً", 37, 0f..100f)
             Adjust(prefs, "w", "الحجم", 70, 40f..120f)
+            if (hide) Adjust(prefs, "gap", "المساحة المحجوزة للبطارية", 110, 0f..250f) {
+                run({ space(true, prefs.getInt("gap", 110)) }) {}
+            }
+            Adjust(prefs, "qx", "أفقياً بمركز التحكم", 122, 0f..1000f)
+            Adjust(prefs, "qy", "عمودياً بمركز التحكم", 139, 0f..400f)
         }
         for (g in groups) Row(verticalAlignment = Alignment.CenterVertically) {
             val preview = remember { g.icons.values.last()().asImageBitmap() }
@@ -88,7 +96,7 @@ fun Screen() {
         if (left > 0) Button({ run({ confirm(token) }) { if (it) left = 0 } },
             Modifier.fillMaxWidth(), enabled = !busy) { Text("تمام، خليها ($left)") }
         OutlinedButton({
-            run({ restore(token) + battery(false, false) }) {
+            run({ restore(token) + battery(false, false) + space(false, 0) }) {
                 if (it) { left = 0; bat = false; prefs.edit().putBoolean("bat", false).apply() }
             }
         },
@@ -98,8 +106,8 @@ fun Screen() {
 }
 
 @Composable
-fun Adjust(prefs: android.content.SharedPreferences, key: String, title: String, def: Int, range: ClosedFloatingPointRange<Float>) {
+fun Adjust(prefs: android.content.SharedPreferences, key: String, title: String, def: Int, range: ClosedFloatingPointRange<Float>, done: () -> Unit = {}) {
     var v by remember { mutableFloatStateOf(prefs.getInt(key, def).toFloat()) }
     Text("$title: ${v.toInt()}")
-    Slider(v, { v = it; prefs.edit().putInt(key, it.toInt()).apply() }, valueRange = range)
+    Slider(v, { v = it; prefs.edit().putInt(key, it.toInt()).apply() }, valueRange = range, onValueChangeFinished = done)
 }

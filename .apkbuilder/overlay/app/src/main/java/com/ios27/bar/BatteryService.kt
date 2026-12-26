@@ -7,11 +7,13 @@ import android.os.BatteryManager
 import android.os.PowerManager
 import android.view.*
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityWindowInfo
 
 class BatteryView(c: Context) : View(c) {
     var level = 50
     var charging = false
     var saver = false
+    var cover = false // يغطي بطارية النظام بمركز التحكم
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val t = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
@@ -19,6 +21,7 @@ class BatteryView(c: Context) : View(c) {
     }
 
     override fun onDraw(c: Canvas) {
+        if (cover) c.drawColor(Color.BLACK)
         // الرسم على شبكة 28×14
         c.scale(width / 28f, height / 14f)
         val body = RectF(0f, 0f, 25.5f, 14f)
@@ -59,6 +62,7 @@ class BatteryService : AccessibilityService() {
         view?.visibility = if (c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) View.GONE else View.VISIBLE
     }
     private var view: BatteryView? = null
+    private var shade = false
     private val prefs by lazy { getSharedPreferences("s", 0) }
     private val wm by lazy { getSystemService(WindowManager::class.java) }
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> place() }
@@ -84,8 +88,8 @@ class BatteryService : AccessibilityService() {
         PixelFormat.TRANSLUCENT
     ).also {
         it.gravity = Gravity.TOP or Gravity.LEFT
-        it.x = prefs.getInt("x", 270)
-        it.y = prefs.getInt("y", 37)
+        it.x = if (shade) prefs.getInt("qx", 122) else prefs.getInt("x", 270)
+        it.y = if (shade) prefs.getInt("qy", 139) else prefs.getInt("y", 37)
         it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         it.fitInsetsTypes = 0
     }
@@ -114,6 +118,26 @@ class BatteryService : AccessibilityService() {
         super.onDestroy()
     }
 
-    override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
+    override fun onAccessibilityEvent(e: AccessibilityEvent?) {
+        val v = view ?: return
+        val open = shadeOpen()
+        if (open == shade) return
+        shade = open
+        v.cover = open
+        v.invalidate()
+        place()
+    }
+
+    // مركز التحكم = نافذة SystemUI تغطي أغلب الشاشة (مو على قفل الشاشة)
+    private fun shadeOpen(): Boolean {
+        if (getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) return false
+        val min = resources.displayMetrics.heightPixels * 0.6f
+        val r = Rect()
+        return windows.any { w ->
+            w.getBoundsInScreen(r)
+            w.type == AccessibilityWindowInfo.TYPE_SYSTEM && r.height() > min &&
+                w.root?.packageName?.contains("systemui") == true
+        }
+    }
     override fun onInterrupt() {}
 }

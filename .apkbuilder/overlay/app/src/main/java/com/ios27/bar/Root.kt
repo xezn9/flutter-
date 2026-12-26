@@ -60,3 +60,18 @@ fun battery(on: Boolean, hide: Boolean) = su(
         (if (on) "settings put secure accessibility_enabled 1\n" else "") +
         edit("icon_blacklist", ",", "battery", on && hide)
 )
+
+// يحجز مساحة بطرف شريط الحالة حتى الأيقونات ما تزحف لمكان البطارية
+fun space(on: Boolean, px: Int): String {
+    val o = "com.android.shell:ios27_space"
+    val res = "com.android.systemui:dimen/status_bar_padding_end"
+    val off = "cmd overlay disable --user 0 $o >/dev/null 2>&1"
+    if (!on) return su(off)
+    // 0x05 = dimension، والقيمة بالبكسل مزاحة 8 بت
+    return su(
+        "cmd overlay lookup com.android.systemui $res >/dev/null 2>&1 || echo 'Error: نظامك ما بي status_bar_padding_end'\n" +
+            "$off\n" +
+            "cmd overlay fabricate --target com.android.systemui --name ios27_space $res 0x05 0x${Integer.toHexString(px shl 8)} 2>&1 | cat\n" +
+            "cmd overlay enable --user 0 $o 2>&1 | cat"
+    )
+}

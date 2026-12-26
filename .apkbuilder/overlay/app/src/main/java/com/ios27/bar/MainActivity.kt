@@ -63,11 +63,15 @@ fun Screen() {
             Switch(bat, { setBattery(it, hide) }, enabled = !busy)
         }
         if (bat) {
+            var alive by remember { mutableStateOf(BatteryService.running) }
+            LaunchedEffect(Unit) { while (true) { alive = BatteryService.running; delay(1000) } }
+            Text(if (alive) "الخدمة شغالة ✅" else "الخدمة مو شغالة ❌",
+                color = if (alive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("إخفاء بطارية النظام", Modifier.weight(1f))
                 Switch(hide, { setBattery(true, it) }, enabled = !busy)
             }
-            Adjust(prefs, "x", "المكان أفقياً", 50, 0f..1000f)
+            Adjust(prefs, "x", "المكان أفقياً", 270, 0f..1000f)
             Adjust(prefs, "y", "المكان عمودياً", 37, 0f..100f)
             Adjust(prefs, "w", "الحجم", 70, 40f..120f)
         }

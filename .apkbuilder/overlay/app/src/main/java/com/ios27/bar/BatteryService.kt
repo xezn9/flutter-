@@ -51,6 +51,13 @@ class BatteryView(c: Context) : View(c) {
 }
 
 class BatteryService : AccessibilityService() {
+    companion object { @Volatile var running = false }
+
+    // تختفي بالوضع الأفقي (الفيديو والألعاب)
+    override fun onConfigurationChanged(c: android.content.res.Configuration) {
+        super.onConfigurationChanged(c)
+        view?.visibility = if (c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) View.GONE else View.VISIBLE
+    }
     private var view: BatteryView? = null
     private val prefs by lazy { getSharedPreferences("s", 0) }
     private val wm by lazy { getSystemService(WindowManager::class.java) }
@@ -77,7 +84,7 @@ class BatteryService : AccessibilityService() {
         PixelFormat.TRANSLUCENT
     ).also {
         it.gravity = Gravity.TOP or Gravity.LEFT
-        it.x = prefs.getInt("x", 50)
+        it.x = prefs.getInt("x", 270)
         it.y = prefs.getInt("y", 37)
         it.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         it.fitInsetsTypes = 0
@@ -88,12 +95,8 @@ class BatteryService : AccessibilityService() {
     override fun onServiceConnected() {
         val v = BatteryView(this)
         view = v
-        // تختفي ويه شريط الحالة بملء الشاشة
-        v.setOnApplyWindowInsetsListener { _, insets ->
-            v.alpha = if (insets.isVisible(WindowInsets.Type.statusBars())) 1f else 0f
-            insets
-        }
         wm.addView(v, params())
+        running = true
         registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply {
             addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
         })
@@ -107,6 +110,7 @@ class BatteryService : AccessibilityService() {
             wm.removeView(it)
         }
         view = null
+        running = false
         super.onDestroy()
     }
 

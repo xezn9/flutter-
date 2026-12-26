@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.ios27.bar"
     compileSdk = 35
-    defaultConfig { applicationId = "com.ios27.bar"; minSdk = 34; targetSdk = 34; versionCode = 1; versionName = "1.0" }
+    defaultConfig { applicationId = "com.ios27.bar"; minSdk = 34; targetSdk = 34; versionCode = 2; versionName = "1.1" }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }

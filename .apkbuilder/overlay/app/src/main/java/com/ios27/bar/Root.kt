@@ -12,7 +12,7 @@ private val disableAll get() = groups.joinToString("; ") { "cmd overlay disable 
 
 fun su(script: String): String = try {
     val p = ProcessBuilder("su").redirectErrorStream(true).start()
-    p.outputStream.bufferedWriter().use { it.write(script + "\nexit\n") }
+    p.outputStream.bufferedWriter().use { it.write(script + "\nexit 0\n") }
     val out = p.inputStream.bufferedReader().readText()
     if (p.waitFor() != 0 && out.isBlank()) "Error: ماكو صلاحية روت" else out
 } catch (e: Exception) { "Error: ماكو صلاحية روت (${e.message})" }

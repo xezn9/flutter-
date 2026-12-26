@@ -55,6 +55,26 @@ fun bluetooth(connected: Boolean) = draw { p ->
     if (connected) { drawCircle(8f, 22.5f, 3f, p.fill()); drawCircle(37f, 22.5f, 3f, p) }
 }
 
+fun bell(vibrate: Boolean) = draw { p ->
+    val body = Path().apply {
+        moveTo(8f, 34f); quadTo(13f, 30f, 13f, 20f)
+        cubicTo(13f, 3f, 32f, 3f, 32f, 20f)
+        quadTo(32f, 30f, 37f, 34f); close()
+    }
+    drawPath(body, p.fill())
+    drawArc(17f, 32f, 28f, 42f, 0f, 180f, true, p)
+    if (vibrate) {
+        drawLine(5f, 12f, 5f, 24f, p.line(3f))
+        drawLine(40f, 12f, 40f, 24f, p)
+    } else {
+        // خط مائل مع فراغ حوله مثل iOS
+        p.line(9f).xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
+        drawLine(7f, 6f, 38f, 39f, p)
+        p.xfermode = null
+        drawLine(7f, 6f, 38f, 39f, p.line(4f))
+    }
+}
+
 class Group(val id: String, val title: String, val icons: Map<String, () -> Bitmap>)
 
 val groups = listOf(
@@ -62,6 +82,8 @@ val groups = listOf(
         for (i in 0..4) for (s in listOf("", "_dual", "_fully", "_fully_dual", "_fully_encryption"))
             put("ts_stat_sys_wifi_signal_$i$s") { wifi(i) }
     }),
+    Group("ringer", "الجرس (صامت / اهتزاز)", mapOf(
+        "stat_sys_ringer_vibrate" to { bell(true) }, "stat_sys_ringer_silent" to { bell(false) })),
     Group("alarm", "المنبه", mapOf("stat_sys_alarm" to { alarm(false) }, "stat_sys_alarm_dim" to { alarm(true) })),
     Group("headset", "السماعة", mapOf(
         "stat_sys_headset" to { headset(false) }, "ts_stat_sys_headset" to { headset(false) },

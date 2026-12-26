@@ -32,8 +32,9 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun Screen() {
     val c = LocalContext.current.applicationContext
+    val prefs = remember { c.getSharedPreferences("s", 0) }
     val scope = rememberCoroutineScope()
-    var on by remember { mutableStateOf(setOf("wifi")) }
+    var on by remember { mutableStateOf(prefs.getStringSet("on", setOf("wifi"))!!.toSet()) }
     var left by remember { mutableIntStateOf(0) }
     var token by remember { mutableLongStateOf(0L) }
     var busy by remember { mutableStateOf(false) }
@@ -56,11 +57,11 @@ fun Screen() {
             val preview = remember { g.icons.values.last()().asImageBitmap() }
             Image(preview, null, Modifier.size(28.dp))
             Text(g.title, Modifier.weight(1f).padding(horizontal = 12.dp))
-            Switch(g.id in on, { on = if (it) on + g.id else on - g.id })
+            Switch(g.id in on, { on = if (it) on + g.id else on - g.id; prefs.edit().putStringSet("on", on).apply() })
         }
         Button({
             token = System.currentTimeMillis()
-            run({ apply(c, on, token) }) { left = 30 }
+            run({ apply(c, on, token) }) { if (it) left = 30 }
         }, Modifier.fillMaxWidth(), enabled = !busy && left == 0) { Text("تطبيق") }
         if (left > 0) Button({ run({ confirm(token) }) { if (it) left = 0 } },
             Modifier.fillMaxWidth(), enabled = !busy) { Text("تمام، خليها ($left)") }

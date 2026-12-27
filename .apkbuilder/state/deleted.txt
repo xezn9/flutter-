@@ -1,6 +1,4 @@
-app/build.gradle.kts
 app/src/main/java/com/demo/glass/MainActivity.kt
-app/src/main/AndroidManifest.xml
 glasmio-ui/src/main/java/io/github/neoruaa/glasmio/ui/IosAnchoredPresentations.kt
 glasmio-ui/src/main/java/io/github/neoruaa/glasmio/ui/IosAnchoredPlacement.kt
 glasmio-ui/src/main/java/io/github/neoruaa/glasmio/ui/IosSheets.kt

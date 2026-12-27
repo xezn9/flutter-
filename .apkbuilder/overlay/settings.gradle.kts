@@ -6,3 +6,5 @@ dependencyResolutionManagement {
 rootProject.name = "Glasmio"
 include(":glasmio-core", ":glasmio-glass", ":glasmio-icons", ":glasmio-ui")
 // include(":app")  // أضف تطبيقك هنا
+
+include(":app")

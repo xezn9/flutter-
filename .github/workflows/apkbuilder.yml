@@ -58,6 +58,143 @@ jobs:
                       os.chmod(os.path.join(root, n), 0o755)
           print('تم فك المشروع: %d ملف أساسي + %d معدّل - %d محذوف' % (base_files, changed, removed))
           PY
+      - name: 'تجهيز متطلبات المكتبات (NDK/CMake)'
+        run: |
+          cat > "$RUNNER_TEMP/apkbuilder_build.py" <<'APKBUILDER_PY'
+          import os, re, shutil, subprocess, sys, time
+          
+          SDK = os.environ.get('ANDROID_HOME') or os.environ.get('ANDROID_SDK_ROOT') or '/usr/local/lib/android/sdk'
+          done = set()
+          
+          def manager():
+              for p in ('cmdline-tools/latest/bin/sdkmanager', 'cmdline-tools/bin/sdkmanager'):
+                  f = os.path.join(SDK, p)
+                  if os.path.isfile(f):
+                      return f
+              return shutil.which('sdkmanager')
+          
+          def sdk(args, text=None):
+              m = manager()
+              if not m:
+                  print('تنبيه: لم أجد sdkmanager', flush=True)
+                  return False
+              try:
+                  return subprocess.run([m, '--sdk_root=' + SDK] + args, input=text, text=True,
+                                        stdout=subprocess.DEVNULL, timeout=900).returncode == 0
+              except (OSError, subprocess.SubprocessError) as e:
+                  print('تنبيه sdkmanager:', e, flush=True)
+                  return False
+          
+          def install(pkg):
+              if pkg in done:
+                  return False
+              done.add(pkg)
+              print('تثبيت', pkg, flush=True)
+              for attempt in (1, 2):
+                  if sdk(['--install', pkg], 'y\n' * 50):
+                      return True
+                  time.sleep(5)
+              print('تنبيه: تعذر تثبيت', pkg, flush=True)
+              return False
+          
+          def build_files():
+              skip = {'node_modules', 'build', '.gradle', '.git', '.apkbuilder'}
+              for root, dirs, names in os.walk('.'):
+                  dirs[:] = [d for d in dirs if d not in skip]
+                  for n in names:
+                      if n.endswith(('.gradle', '.gradle.kts', '.versions.toml')) or n == 'gradle.properties':
+                          with open(os.path.join(root, n), encoding='utf-8', errors='replace') as f:
+                              yield re.sub(r'(?m)^\s*(//|#).*', '', f.read())
+          
+          def set_java(want):
+              home = os.environ.get('JAVA_HOME_%d_X64' % want)
+              if not home or os.environ.get('JAVA_HOME') == home:
+                  return False
+              os.environ['JAVA_HOME'] = home
+              os.environ['PATH'] = home + '/bin' + os.pathsep + os.environ['PATH']
+              print('استخدام JDK', want, flush=True)
+              return True
+          
+          def java_now():
+              m = re.search(r'[-_/](8|11|17|21|25)(?=[._\-/]|_|$)', os.environ.get('JAVA_HOME', ''))
+              return int(m.group(1)) if m else 17
+          
+          def prepare():
+              sdk(['--licenses'], 'y\n' * 200)
+              text = '\n'.join(build_files())
+              pkgs, java = [], []
+              for v in re.findall(r'(?i)\bndk(?:Version)?\b["\']?\)?\s*(?:=|\(|\s)\s*["\'](\d+\.\d+\.\d+)', text):
+                  pkgs.append('ndk;' + v)
+              for v in re.findall(r'(?is)\bcmake\s*\{[^{}]*?\bversion\s*(?:=|\(|\s)\s*["\'](\d+\.\d+\.\d+)', text):
+                  pkgs.append('cmake;' + v)
+              for v in re.findall(r'(?im)^\s*cmake(?:Version)?\s*=\s*["\'](\d+\.\d+\.\d+)', text):
+                  pkgs.append('cmake;' + v)
+              for v in re.findall(r'\bbuildToolsVersion\s*(?:=|\(|\s)\s*["\'](\d+\.\d+\.\d+)', text):
+                  pkgs.append('build-tools;' + v)
+              apis = re.findall(r'(?i)\bcompileSdk(?:Version)?\s*(?:=|\(|\s)\s*["\']?(\d{2})\b', text)
+              for api, body in re.findall(r'\brelease\(\s*(\d{2})\s*\)(\s*\{[^}]*\})?', text):
+                  minor = re.search(r'minorApiLevel\s*=\s*(\d+)', body)
+                  apis.append(api + ('.' + minor.group(1) if minor else ''))
+              for a in apis:
+                  if '.' not in a and int(a) >= 37:
+                      a += '.0'
+                  pkgs.append('platforms;android-' + a)
+              for p in dict.fromkeys(pkgs):
+                  install(p)
+              for pat in (r'JavaVersion\.VERSION_(\d+)', r'jvmToolchain\s*\(?\s*(\d+)', r'JavaLanguageVersion\.of\(\s*(\d+)'):
+                  java += [int(v) for v in re.findall(pat, text)]
+              want = max(java, default=0)
+              if want > java_now():
+                  set_java(min((v for v in (17, 21, 25) if v >= want), default=25))
+          
+          def heal(log):
+              changed = False
+              pkgs = re.findall(r'(?:platforms;android-[0-9][0-9.]*|build-tools;\d+\.\d+\.\d+|ndk;\d+\.\d+\.\d+|cmake;\d+\.\d+\.\d+)', log)
+              pkgs += ['ndk;' + v for v in re.findall(r'(?:NDK \(Side by side\)|requested version|preferred version)\s*\'?(\d+\.\d+\.\d+)', log)]
+              pkgs += ['cmake;' + v for v in re.findall(r'CMake \'(\d+\.\d+\.\d+)\'', log)]
+              pkgs += ['platforms;android-' + v for v in re.findall(r'hash string \'android-([0-9.]+)\'', log)]
+              pkgs += ['build-tools;' + v for v in re.findall(r'Build Tools revision (\d+\.\d+\.\d+)', log)]
+              for bad in re.findall(r'NDK at (\S+) did not have a source\.properties', log):
+                  if os.path.realpath(bad).startswith(os.path.realpath(SDK) + os.sep):
+                      shutil.rmtree(bad, ignore_errors=True)
+                      pkgs.append('ndk;' + os.path.basename(bad))
+                      done.discard(pkgs[-1])
+              for p in dict.fromkeys(pkgs):
+                  changed = install(p.rstrip('.')) or changed
+              java = [int(v) for v in re.findall(r'(?:invalid source release:|release version|requires Java|JVM runtime version|Java (?:version )?(?=\d+ or (?:higher|later|newer)))\s*(\d+)', log)]
+              java += [int(v) - 44 for v in re.findall(r'(?:class file major version|class file version) (\d+)', log)]
+              want = max(java, default=0)
+              if want > java_now():
+                  changed = set_java(min((v for v in (17, 21, 25) if v >= want), default=25)) or changed
+              return changed
+          
+          def run(cmd):
+              p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+              lines = []
+              for raw in p.stdout:
+                  sys.stdout.buffer.write(raw)
+                  sys.stdout.flush()
+                  lines.append(raw.decode('utf-8', 'replace'))
+              return p.wait(), ''.join(lines)
+          
+          def main():
+              prepare()
+              network = 0
+              for attempt in range(1, 6):
+                  code, log = run(sys.argv[1:])
+                  if code == 0 or attempt == 5:
+                      break
+                  if not heal(log):
+                      if network < 2 and re.search(r'Could not (GET|HEAD)|Read timed out|Connect(ion)? (reset|timed out)|status code (429|50[234])', log):
+                          network += 1
+                          time.sleep(20 * network)
+                      else:
+                          break
+                  print('--- إعادة محاولة البناء (%d) ---' % (attempt + 1), flush=True)
+              sys.exit(code if code > 0 else (1 if code else 0))
+          
+          main()
+          APKBUILDER_PY
       - name: 'إعداد Java 17'
         uses: actions/setup-java@v4
         with:
@@ -73,8 +210,6 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
       - name: 'إعداد Gradle'
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.14.3'
       - name: 'تسريع Gradle'
         working-directory: 'project/'
         run: |
@@ -151,9 +286,9 @@ jobs:
         run: |
           if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             chmod +x gradlew
-            ./gradlew assembleRelease --stacktrace
+            python3 "$RUNNER_TEMP/apkbuilder_build.py" ./gradlew assembleRelease --stacktrace
           else
-            gradle assembleRelease --stacktrace
+            python3 "$RUNNER_TEMP/apkbuilder_build.py" gradle assembleRelease --stacktrace
           fi
       - name: 'رفع ملف APK'
         uses: actions/upload-artifact@v4
